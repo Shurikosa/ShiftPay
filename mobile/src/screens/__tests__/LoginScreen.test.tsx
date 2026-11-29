@@ -619,6 +619,7 @@ describe("LoginScreen", () => {
     expect(orderedFormContent).toEqual([
       "Email",
       "Password",
+      "Forgot password?",
       "Log in",
       "or",
       "Create account"
@@ -1443,6 +1444,11 @@ describe("LoginScreen", () => {
     });
     expect(navigate).toHaveBeenCalledTimes(1);
     expect(navigate).toHaveBeenCalledWith("Register");
+
+    await act(async () => {
+      findButton(rendered, "Forgot password?").props.onPress();
+    });
+    expect(navigate).toHaveBeenLastCalledWith("ForgotPassword");
 
     const accessibleButtons = rendered.root.findAll(
       (node) => node.props.accessibilityRole === "button"

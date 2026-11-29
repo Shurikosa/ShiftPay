@@ -22,6 +22,7 @@ import { ForemanPayRulesScreen } from "../screens/ForemanPayRulesScreen";
 import { ForemanPayrollRequestsScreen } from "../screens/ForemanPayrollRequestsScreen";
 import { ForemanShiftDetailsScreen } from "../screens/ForemanShiftDetailsScreen";
 import { ForemanShiftsScreen } from "../screens/ForemanShiftsScreen";
+import { ForgotPasswordScreen } from "../screens/ForgotPasswordScreen";
 import { JoinCompanyScreen } from "../screens/JoinCompanyScreen";
 import { JoinShiftScreen } from "../screens/JoinShiftScreen";
 import { LoginScreen } from "../screens/LoginScreen";
@@ -59,6 +60,7 @@ function AuthNavigator() {
   return (
     <AuthStack.Navigator screenOptions={{ headerShown: false }}>
       <AuthStack.Screen component={LoginScreen} name="Login" />
+      <AuthStack.Screen component={ForgotPasswordScreen} name="ForgotPassword" />
       <AuthStack.Screen component={RegisterScreen} name="Register" />
     </AuthStack.Navigator>
   );

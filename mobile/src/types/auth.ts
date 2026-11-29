@@ -38,6 +38,21 @@ export interface LoginResponse {
   user: User;
 }
 
+export interface RequestPasswordResetRequest {
+  email: string;
+}
+
+export interface PasswordResetRequestResponse {
+  requestId: string;
+  message: string;
+}
+
+export interface ConfirmPasswordResetRequest {
+  requestId: string;
+  code: string;
+  newPassword: string;
+}
+
 export interface ApiErrorResponse {
   timestamp?: string;
   status: number;

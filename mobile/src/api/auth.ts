@@ -1,9 +1,12 @@
 import type {
+  ConfirmPasswordResetRequest,
   ConfirmMyEmailChangeRequest,
   LoginRequest,
   LoginResponse,
   PendingEmailChange,
+  PasswordResetRequestResponse,
   RegisterRequest,
+  RequestPasswordResetRequest,
   StartMyEmailChangeRequest,
   UpdateMyNameRequest,
   UpdateMyPasswordRequest,
@@ -20,6 +23,24 @@ export function registerUser(payload: RegisterRequest): Promise<User> {
 
 export function loginUser(payload: LoginRequest): Promise<LoginResponse> {
   return apiRequest<LoginResponse>("/api/v1/auth/login", {
+    method: "POST",
+    body: payload
+  });
+}
+
+export function requestPasswordReset(
+  payload: RequestPasswordResetRequest
+): Promise<PasswordResetRequestResponse> {
+  return apiRequest<PasswordResetRequestResponse>("/api/v1/auth/password-reset/request", {
+    method: "POST",
+    body: payload
+  });
+}
+
+export function confirmPasswordReset(
+  payload: ConfirmPasswordResetRequest
+): Promise<void> {
+  return apiRequest<void>("/api/v1/auth/password-reset/confirm", {
     method: "POST",
     body: payload
   });

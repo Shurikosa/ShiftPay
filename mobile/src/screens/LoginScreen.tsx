@@ -56,8 +56,9 @@ function getKeyboardBottomInset(event: KeyboardEvent): number {
     : 0;
 }
 
-export function LoginScreen({ navigation }: LoginScreenProps) {
+export function LoginScreen({ navigation, route }: LoginScreenProps) {
   const { signIn, error: authError, clearError } = useAuth();
+  const [resetNotice, setResetNotice] = useState(route.params?.notice ?? null);
   const { width: viewportWidth } = useWindowDimensions();
   const usableViewportWidth = getUsableViewportWidth(viewportWidth);
   const [email, setEmail] = useState("");
@@ -83,6 +84,16 @@ export function LoginScreen({ navigation }: LoginScreenProps) {
     Platform.OS === "android" && keyboardBottomInset > 0
       ? { paddingBottom: keyboardBottomInset }
       : undefined;
+
+  useEffect(() => {
+    if (!resetNotice) {
+      return undefined;
+    }
+
+    navigation.setParams?.({ notice: undefined });
+    const timer = setTimeout(() => setResetNotice(null), 5000);
+    return () => clearTimeout(timer);
+  }, [navigation, resetNotice]);
 
   useEffect(() => {
     if (Platform.OS !== "android") {
@@ -205,6 +216,9 @@ export function LoginScreen({ navigation }: LoginScreenProps) {
 
         <Card style={styles.formCardOffset} testID="login-form-card">
           <View style={styles.form} testID="login-form-content">
+            {resetNotice ? (
+              <StateMessage title="Password updated" message={resetNotice} tone="success" />
+            ) : null}
             {errorMessage ? (
               <StateMessage
                 message={errorMessage}
@@ -248,6 +262,12 @@ export function LoginScreen({ navigation }: LoginScreenProps) {
                 testID: "password-visibility-action"
               }}
               value={password}
+            />
+            <Button
+              label="Forgot password?"
+              onPress={() => navigation.navigate("ForgotPassword")}
+              testID="forgot-password"
+              variant="text"
             />
             <Button
               label="Log in"

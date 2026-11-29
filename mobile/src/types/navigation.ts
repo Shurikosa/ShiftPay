@@ -3,7 +3,8 @@ import type { MobileRegistrationRole } from "./auth";
 import type { ManagedShift, WorkerShiftHistoryItem } from "./shifts";
 
 export type AuthStackParamList = {
-  Login: undefined;
+  Login: { notice?: string } | undefined;
+  ForgotPassword: undefined;
   Register: {
     initialRole?: MobileRegistrationRole;
   } | undefined;
