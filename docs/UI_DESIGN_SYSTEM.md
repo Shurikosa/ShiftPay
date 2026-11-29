@@ -229,7 +229,7 @@ detail transitions while adding the specified role shell:
 | Context | Planned route and nesting contract |
 | --- | --- |
 | Session gate | `RestoreSessionScreen` while the stored session is resolved; it is not a new stack destination. |
-| Unauthenticated | `Login`, `Register`, and `ForgotPassword` email/code steps with visible Back to Login; no session is created by password reset |
+| Unauthenticated | `Login`, `Register`, registration email verification, and `ForgotPassword` email/code steps with visible Back to Login; verification and password reset create no session |
 | WORKER without company | role gate renders `JoinCompany` before the worker stack and exposes Settings; close/back from Settings returns to `JoinCompany` |
 | WORKER | Bottom `Dashboard` (`WorkerDashboard`), `Shifts` (full `MyShiftHistory`), `Payroll` (`WorkerPayroll`), empty `More`; separate visible Settings button; stack details `JoinShift` and `WorkerShiftDetails` |
 | FOREMAN without company | role gate renders `CreateCompany` before the foreman stack and exposes Settings; close/back from Settings returns to `CreateCompany` |
@@ -376,7 +376,7 @@ not authorization for new routes.
 | --- | --- |
 | `LoginScreen` (`Login`) | Compact ShiftPay brand area; large `Welcome back` title and product sentence; separately approved construction hero; elevated form card that visually overlaps/layers with the hero; icon-supported email/password fields; visible password action; primary Log in; visible Forgot password; `or` separator; secondary Create account. |
 | `ForgotPassword` | Shared branded auth shell; elevated email request form, then code/new-password form; visible Back, resend countdown, accessible errors and busy state, and explicit return to Login after success. |
-| `RegisterScreen` (`Register`) | Shared branded auth/onboarding shell, concise intro, elevated form surface, grouped identity/account/role fields, and clear primary/secondary action hierarchy. |
+| `RegisterScreen` (`Register`) | Shared branded auth/onboarding shell, concise intro, elevated form surface, grouped identity/account/role fields, clear duplicate-email feedback, and primary/secondary action hierarchy. After registration, a matching code-entry surface shows the destination address, resend countdown, validation and success return to Login. |
 | `RestoreSessionScreen` | Branded system-state shell with compact identity, intentional protected-session loading/progress feedback, legacy unprotected-token deletion/forced-login handling, protected-storage failure without fallback, and no blank transitional canvas. |
 | `UnsupportedRoleScreen` | Branded system-state shell, clear unsupported-role explanation, and only the existing recovery/logout action. |
 | `JoinCompanyScreen` (company gate) | Branded onboarding shell, clear worker/company intro, elevated join-code form surface, supporting explanation, one prominent join action, and a visible Settings button that returns here without clearing input. |

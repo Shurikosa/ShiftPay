@@ -458,12 +458,15 @@ Actions:
 
 - register
 - return to login
+- after successful registration, confirm the six-digit email code or request a resend
 
 API calls:
 
 - `POST /api/v1/auth/register`
-- after successful registration, either return to login or log in through the
-  existing login flow
+- `POST /api/v1/auth/email-verification/confirm`
+- `POST /api/v1/auth/email-verification/resend`
+- after confirmation, return to Login for explicit sign-in; registration and
+  verification do not create a session
 
 Rules:
 
@@ -473,6 +476,14 @@ Rules:
 - after FOREMAN registration/login, prompt company creation if no company exists
 - after WORKER registration/login, prompt company join if no company exists
 - show backend validation and duplicate-email errors clearly
+- map 409 `EMAIL_ALREADY_IN_USE` to “This email address is already registered.
+  Please choose another.”; offer verification resend for an owner whose account
+  is still unverified
+- show a dedicated code-entry step after registration, with address context,
+  six-digit input, resend countdown, expiry and attempt feedback, disabled busy
+  actions, Back, keyboard-safe layout, and accessible error announcements
+- when Login returns `EMAIL_NOT_VERIFIED` after a correct password, route to
+  the same verification step; never retain the password there
 
 ### CreateCompanyScreen
 
@@ -909,7 +920,7 @@ Content:
 - percentage inputs for each enabled rule
 - per-rule illustrative premium/rate preview when a company default worker rate exists
 - “Time of day” inputs for `TIME_OF_DAY`
-- “Daily overtime” and “Weekly overtime” threshold inputs for `DAILY_OVERTIME` and `WEEKLY_OVERTIME`
+- “Daily overtime”, “Weekly overtime”, and “Monthly overtime” threshold inputs for `DAILY_OVERTIME`, `WEEKLY_OVERTIME`, and `MONTHLY_OVERTIME`
 - selected-weekday multi-select for `DAY_OF_WEEK`
 - manual holiday local-date list with add/remove and optional labels for `HOLIDAY`
 - validation, loading, error, and saved states
@@ -933,6 +944,7 @@ Rules:
 - label `TIME_OF_DAY` as `Time of day`, not `Time off`, and explain that it applies during a configured local-time window which may cross midnight
 - explain `DAILY_OVERTIME` as “Daily overtime”: premium work after the configured payable-hours threshold within one company-local calendar day
 - explain `WEEKLY_OVERTIME` as “Weekly overtime”: premium work after the configured payable-hours threshold from the selected week start
+- explain `MONTHLY_OVERTIME` as “Monthly overtime”: premium work after the configured payable-hours threshold in a company-local calendar month; it resets on the first day of each month, and 180 hours is only an example
 - explain `DAY_OF_WEEK` as a premium on selected company-local weekdays
 - explain `HOLIDAY` as a premium on dates the foreman adds manually; the app does not import legal/country holiday calendars
 - do not hardcode Saturday, Sunday, night, overtime, holiday, country, or legal premium percentages

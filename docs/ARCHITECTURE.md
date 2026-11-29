@@ -94,6 +94,7 @@ id
 email
 passwordHash
 credentialVersion
+emailVerifiedAt
 firstName
 lastName
 role
@@ -115,6 +116,15 @@ resendCount
 failedAttemptCount
 createdAt
 updatedAt
+
+RegistrationEmailVerification
+
+Fields: userId, codeDigest, codeExpiresAt, failedAttemptCount,
+resendAvailableAt, resendCount, createdAt, updatedAt. The `User.email` unique
+constraint covers verified and unverified accounts after existing registration
+normalization. Existing users receive a verified timestamp during migration;
+new users remain unverified until a code is consumed. Registration/verification
+is separate from authenticated email change and public password reset.
 
 PasswordResetRequest
 
@@ -224,6 +234,7 @@ Company Ownership and Membership
 Own Profile Update
 
 - `GET /api/v1/users/me` remains the public current-user read and session-restore endpoint.
+- Public registration creates an unverified WORKER or FOREMAN account, atomically reserves its normalized email, and returns the existing public user response without a token. A database uniqueness constraint is authoritative under concurrent registrations; conflicts return 409 `EMAIL_ALREADY_IN_USE` with an address-free message. Registration verification stores only a keyed code digest. `POST /api/v1/auth/email-verification/confirm` atomically consumes the six-digit code and marks that account verified without creating a session. `POST /api/v1/auth/email-verification/resend` uses the provider-neutral mail boundary, dummy work for unknown/verified addresses, cooldown and rolling limits, and a generic public 202. Failed delivery leaves the account unverified and retryable. Login checks the password first and denies a correct password on an unverified account with 403 `EMAIL_NOT_VERIFIED`; no JWT is issued. Existing users are marked verified by migration, and confirmed email changes retain verified status.
 - The planned `PUT /api/v1/users/me` accepts complete `UpdateMyNameRequest` data (`firstName`, `lastName`) for authenticated WORKER and FOREMAN. It resolves the target from the authenticated principal, validates the two names, updates only those fields in a transaction, and returns the existing public `UserResponse` shape. ADMIN is excluded. Unknown JSON properties reject the complete request with 400 rather than being ignored, preventing mass assignment to email, password, role, company, or rates.
 - Email change is a separate pending-verification aggregate exposed through `GET`/`POST /api/v1/users/me/email-change`, `/confirm`, `/resend`, and `DELETE /api/v1/users/me/email-change`. Initiation requires the current password but does not modify `User.email`; the old address remains authoritative until confirmation. The read endpoint restores non-secret pending metadata after Settings reopen or an ambiguous network result and has no mutation side effects. `PendingEmailChange` is owned one-to-one by the authenticated user, stores the normalized target address and only a slow hash or keyed digest of the six-digit code, expires absolutely after 30 minutes, and applies the 10-minute code lifetime, 60-second resend cooldown, three-resend limit, and five-attempt budget specified in `API.md`. The fifth failed confirmation invalidates it with 409 `EMAIL_VERIFICATION_ATTEMPTS_EXHAUSTED`, no `Retry-After`; only a new rate-limited start can continue the flow. Confirmation rechecks uniqueness and atomically changes the email, consumes the pending aggregate, and revokes older credentials. Cancel, absolute expiry, exhausted attempts, or a late uniqueness conflict leave the old email unchanged.
 - Mail delivery is behind a provider-neutral application boundary. Delivery acceptance is part of start/resend behavior, but provider-specific ids, callbacks, or link formats are not public API. A failed initial delivery leaves no pending aggregate; a failed resend preserves the previous code and does not consume a resend. Temporary per-user initiation/current-password, cooldown, and per-target delivery throttles return 429 with `Retry-After`; exhausted per-pending attempt/resend budgets return their terminal 409 codes without `Retry-After`.
@@ -324,7 +335,7 @@ Pay Policy Model
 - Foreman premium pay is deferred unless a later docs update explicitly specifies it.
 - PayPolicyVersion.weekStartsOn defines the policy week boundary. Recommended default is MONDAY.
 - PayPolicyVersion.stackingStrategy owns premium stacking behavior. Supported values are ADD and HIGHEST_ONLY.
-- PayPolicyRule.type values for MVP are TIME_OF_DAY, DAILY_OVERTIME, WEEKLY_OVERTIME, DAY_OF_WEEK, and HOLIDAY.
+- PayPolicyRule.type values for MVP are TIME_OF_DAY, DAILY_OVERTIME, WEEKLY_OVERTIME, MONTHLY_OVERTIME, DAY_OF_WEEK, and HOLIDAY.
 - Future/deferred rule types are fixed amount per hour, site/project rules, worker-specific overrides, travel, on-call, and consecutive-hours rules.
 - MVP supports percentage premiums only.
 - Percentages support decimals such as 37.5 and must use decimal-safe types such as BigDecimal.
@@ -585,12 +596,12 @@ Salary Calculation
 - Future timed/manual breaks may replace aggregate earliest-first deduction, but the MVP uses earliest-first static break deduction.
 - The close calculation pipeline is approved payable intervals -> payableStartTime/actualEndTime clipping -> dynamic pause removal by timestamp -> earliest-first static break deduction -> time segmentation -> rule evaluation -> stacking -> pay breakdown -> totals.
 - Segmentation uses real instants/durations and company timezone-local boundaries. It must not subtract naive local hours across DST transitions.
-- Segmentation splits work whenever rules may change: shift/payable interval start/end, midnight/day boundary, week boundary, TIME_OF_DAY start/end including ranges crossing midnight, DAY_OF_WEEK boundary, HOLIDAY date boundary, DAILY_OVERTIME threshold crossing, WEEKLY_OVERTIME threshold crossing, and pause/break-adjusted payable interval boundaries if needed by the implementation.
+- Segmentation splits work whenever rules may change: shift/payable interval start/end, midnight/day boundary, week boundary, company-local calendar-month boundary, TIME_OF_DAY start/end including ranges crossing midnight, DAY_OF_WEEK boundary, HOLIDAY date boundary, DAILY_OVERTIME threshold crossing, WEEKLY_OVERTIME threshold crossing, MONTHLY_OVERTIME threshold crossing, and pause/break-adjusted payable interval boundaries if needed by the implementation.
 - ADD stacking sums all applicable percentage premiums against the base rate.
 - HIGHEST_ONLY stacking applies only the highest applicable premium.
-- DAILY_OVERTIME and WEEKLY_OVERTIME consider all relevant approved payable intervals for the same worker and company in the policy day/week.
+- DAILY_OVERTIME, WEEKLY_OVERTIME, and MONTHLY_OVERTIME consider all relevant approved payable intervals for the same worker and company in the policy day/week/company-local calendar month respectively.
 - Authoritative final overtime calculation uses persisted/closing approved intervals. ACTIVE in-progress estimates are deferred and must be marked non-authoritative if added later.
-- Daily and weekly overtime threshold allocation is based on chronological payable interval order in the company/policy timezone.
+- Daily, weekly, and monthly overtime threshold allocation is based on chronological payable interval order in the company/policy timezone. The monthly counter resets at local midnight on the first day of each month; 180 hours (`thresholdMinutes: 10800`) is a configurable example, not a fixed value.
 - Ordering keys are payable interval/piece start, then attendancePayableStartTime falling back to payable interval start, then required stable DB/test id, then current flag only as the final deterministic fallback.
 - shiftActualStartTime may be stored as metadata, but it must not drive overtime allocation before payable interval ordering.
 - Previous finalized payable minutes come from CLOSED shifts only. Other ACTIVE shifts are excluded from authoritative final overtime context except the shift currently being closed.
@@ -644,7 +655,7 @@ Pay Policy Validation
 - 0 is allowed to support temporary/no-op enabled rules.
 - TIME_OF_DAY requires local start and end times; start and end cannot be equal.
 - TIME_OF_DAY may cross midnight.
-- DAILY_OVERTIME and WEEKLY_OVERTIME thresholds are stored as integer minutes. UI may accept decimal hours and convert to minutes.
+- DAILY_OVERTIME, WEEKLY_OVERTIME, and MONTHLY_OVERTIME thresholds are stored as integer minutes. UI may accept decimal hours and convert to minutes.
 - Overtime thresholds must be greater than 0.
 - DAY_OF_WEEK supports any weekday set, not hardcoded Saturday/Sunday.
 - HOLIDAY requires explicit local dates and may include optional labels.

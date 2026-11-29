@@ -48,6 +48,8 @@ POST /api/v1/auth/register
 No authentication required.
 
 Public registration supports only the WORKER and FOREMAN roles. ADMIN accounts cannot be created through this endpoint.
+New WORKER and FOREMAN accounts reserve their normalized email immediately but remain unverified until the owner confirms a code sent to that inbox. Registration never creates a session. Existing accounts at rollout are treated as verified; a later confirmed change of email already proves control of the new inbox. The backend enforces uniqueness on the normalized email in the database, including unverified accounts, and handles concurrent registrations without creating duplicates. Normalization is the existing `String.trim()` plus `Locale.ROOT` lowercase rule.
+Public registration is limited to 20 attempts per rolling 60 minutes per trusted client IP, including duplicate-address attempts. The backend applies this before persisting a user; 429 `REGISTRATION_RATE_LIMITED` includes a whole-second `Retry-After`. A trusted proxy configuration determines the client IP; untrusted forwarded headers are ignored. Email verification does not guarantee a human registrant, so operational abuse monitoring remains necessary.
 
 Request:
 
@@ -62,6 +64,8 @@ Request:
 Response:
 
 Status: 201 Created
+
+The response keeps the existing public user shape. A new account cannot log in until email verification succeeds. Registration attempts delivery of a six-digit code through the provider-neutral mail boundary. If delivery is unavailable after the account is reserved, the account stays unverified and the user can use resend; neither a token nor the code is returned.
 
 {
   "id": 1,
@@ -104,9 +108,29 @@ Status: 409 Conflict
   "timestamp": "2026-07-01T10:00:00Z",
   "status": 409,
   "error": "Conflict",
-  "message": "User with email already exists: worker@example.com",
+  "code": "EMAIL_ALREADY_IN_USE",
+  "message": "This email address is already registered. Please choose another.",
   "path": "/api/v1/auth/register"
 }
+The same 409 applies to verified and unverified accounts. The error does not include the address. Mobile shows this message and, for someone who owns an unverified address, offers the separate resend path.
+
+Verify registration email (planned)
+
+POST /api/v1/auth/email-verification/confirm
+
+Public request: `{ "email": "worker@example.com", "code": "123456" }`. The email uses registration normalization and validation; the code is exactly six decimal digits. Success consumes the code, marks the account verified atomically, and returns 204 No Content without a token. The user returns to Login and signs in explicitly. A wrong code returns 400 `EMAIL_VERIFICATION_CODE_INVALID` with `attemptsRemaining`; the fifth failed attempt returns terminal 409 `EMAIL_VERIFICATION_ATTEMPTS_EXHAUSTED` with `attemptsRemaining: 0` and no `Retry-After`. An expired code returns 410 `EMAIL_VERIFICATION_CODE_EXPIRED` without consuming an attempt; resend can issue a new code. Unknown, already verified, or absent pending email/code combinations return the same generic 400 invalid-code error without account details. Verification never changes password, role, company, or `credentialVersion`.
+Repeated or concurrent confirmation of a consumed code cannot succeed twice. Validation failures for malformed email or code return 400 and do not consume the five-attempt budget; a syntactically valid wrong code does. Confirmation also has a 20-request-per-hour trusted-client-IP limit; 429 `EMAIL_VERIFICATION_RATE_LIMITED` includes a whole-second `Retry-After`.
+
+Resend registration verification code (planned)
+
+POST /api/v1/auth/email-verification/resend
+
+Public request: `{ "email": "worker@example.com" }`. A syntactically valid request returns the same 202 Accepted body, `{ "message": "If verification is pending, check your email for a code." }`, for pending, unknown, and already verified addresses. A newly accepted resend invalidates the previous code and gives the new code a 10-minute lifetime; it does not reset the five-attempt budget. The initial registration message counts toward delivery limits. Resend has a 60-second per-address cooldown, at most three accepted resends per rolling hour and five verification messages per rolling day, plus a 20-request-per-hour trusted-client-IP limit. Temporary limits return 429 `EMAIL_VERIFICATION_RATE_LIMITED` with a whole-second `Retry-After`, identically for real and dummy addresses. Delivery failure does not invalidate a still-valid old code or consume a resend. Only unverified WORKER/FOREMAN accounts receive mail; responses, timing, and logs must not reveal account eligibility. The backend stores only a keyed digest of the code, never plaintext in a response, log, or persistent queue.
+
+Login with an unverified account:
+
+The backend checks the password first. A correct email/password pair for an unverified account returns 403 `EMAIL_NOT_VERIFIED` without a token; wrong credentials keep the existing generic 401 response. Mobile offers verification and resend. Code lifetime is 10 minutes from issuance, and expired codes cannot be accepted even if a verification request was delayed.
+
 Login
 POST /api/v1/auth/login
 
@@ -2528,7 +2552,7 @@ Each `items` element has the complete same shape and role-conditioned fields as 
 
 Premium pay is backend-owned. Mobile must not calculate premium pay, rule matches, overtime, or pay breakdown totals.
 
-The sole client-side calculation exception is an illustrative editor preview on the FOREMAN Pay Rules screen. When `Company.defaultWorkerHourlyRate` is configured and the foreman enters one rule percentage, mobile may display `base rate * entered percentage / 100` as the premium per hour and `base rate + that one premium` as the example rate if only that rule applied. For 20 and 25%, the permitted copy is `Premium: +5.00 EUR/hour` and `Rate with this rule only: 25.00 EUR/hour`, using the current Company.currencyLabel. The preview is non-authoritative and must not evaluate rule applicability, time segments, stacking across rules, daily/weekly overtime, salary, payout, or totals. It must not use `defaultForemanHourlyRate`, because foreman premium pay is deferred. Persisted calculations and all payable results remain backend-owned.
+The sole client-side calculation exception is an illustrative editor preview on the FOREMAN Pay Rules screen. When `Company.defaultWorkerHourlyRate` is configured and the foreman enters one rule percentage, mobile may display `base rate * entered percentage / 100` as the premium per hour and `base rate + that one premium` as the example rate if only that rule applied. For 20 and 25%, the permitted copy is `Premium: +5.00 EUR/hour` and `Rate with this rule only: 25.00 EUR/hour`, using the current Company.currencyLabel. The preview is non-authoritative and must not evaluate rule applicability, time segments, stacking across rules, daily/weekly/monthly overtime, salary, payout, or totals. It must not use `defaultForemanHourlyRate`, because foreman premium pay is deferred. Persisted calculations and all payable results remain backend-owned.
 
 Domain contract:
 
@@ -2562,6 +2586,7 @@ MVP:
 TIME_OF_DAY
 DAILY_OVERTIME
 WEEKLY_OVERTIME
+MONTHLY_OVERTIME
 DAY_OF_WEEK
 HOLIDAY
 
@@ -2579,7 +2604,7 @@ HIGHEST_ONLY
 
 ADD sums all applicable percentage premiums against the base rate. HIGHEST_ONLY applies only the highest applicable premium. Stacking is PayPolicy.stackingStrategy.
 
-The API enum names and persisted policy model remain exactly `ADD`, `HIGHEST_ONLY`, `TIME_OF_DAY`, `DAILY_OVERTIME`, `WEEKLY_OVERTIME`, `DAY_OF_WEEK`, and `HOLIDAY`. Mobile presentation copy may be friendlier, but must not rename these contract values. `thresholdMinutes` remains the API representation for overtime conditions even when mobile presents hours.
+The API enum names and persisted policy model are `ADD`, `HIGHEST_ONLY`, `TIME_OF_DAY`, `DAILY_OVERTIME`, `WEEKLY_OVERTIME`, `MONTHLY_OVERTIME`, `DAY_OF_WEEK`, and `HOLIDAY`. Mobile presentation copy may be friendlier, but must not rename these contract values. `thresholdMinutes` remains the API representation for overtime conditions even when mobile presents hours. For example, 180 payable hours is `10800` minutes, a configurable threshold rather than a hardcoded default.
 
 Calculation pipeline:
 
@@ -2607,17 +2632,19 @@ Backend splits work whenever applicable rules may change:
 - shift/payable interval start and end
 - midnight/day boundary in Company.timeZone
 - week boundary based on PayPolicy.weekStartsOn
+- calendar-month boundary at local midnight on the first day of each month in Company.timeZone
 - TIME_OF_DAY start/end, including ranges crossing midnight
 - DAY_OF_WEEK boundary
 - HOLIDAY date boundary
 - DAILY_OVERTIME threshold crossing
 - WEEKLY_OVERTIME threshold crossing
+- MONTHLY_OVERTIME threshold crossing
 - pause/break-adjusted payable interval boundaries if needed by the existing implementation
 
 Overtime context:
 
-- DAILY_OVERTIME and WEEKLY_OVERTIME consider all relevant approved payable intervals for the same worker and company in the policy day/week.
-- Daily and weekly overtime threshold allocation is based on chronological payable interval/piece order in the company/policy timezone.
+- DAILY_OVERTIME, WEEKLY_OVERTIME, and MONTHLY_OVERTIME consider all relevant approved payable intervals for the same worker and company in the policy day/week/calendar month respectively.
+- Daily, weekly, and monthly overtime threshold allocation is based on chronological payable interval/piece order in the company/policy timezone. The monthly counter resets at the company-local start of each calendar month, including for work crossing that boundary; it is not a rolling 30-day window.
 - Ordering keys are payable interval/piece start, then attendancePayableStartTime falling back to payable interval start, then required stable DB/test id, then current flag only as the final deterministic fallback.
 - shiftActualStartTime may be included as metadata, but it must not drive overtime allocation before payable interval ordering.
 - Authoritative final calculation uses persisted/closing approved intervals only.
@@ -2730,7 +2757,7 @@ Validation:
 - 0 is allowed to support temporary/no-op enabled rules
 - TIME_OF_DAY start/end cannot be equal
 - TIME_OF_DAY may cross midnight
-- DAILY_OVERTIME/WEEKLY_OVERTIME thresholds are stored as integer minutes; UI may accept decimal hours
+- DAILY_OVERTIME/WEEKLY_OVERTIME/MONTHLY_OVERTIME thresholds are stored as integer minutes; UI may accept decimal hours
 - overtime threshold must be greater than 0
 - DAY_OF_WEEK supports any weekday set, not hardcoded Saturday/Sunday
 - HOLIDAY requires explicit local dates and optional labels
@@ -2857,6 +2884,15 @@ Request:
       "premiumPercent": 50.0,
       "condition": {
         "thresholdMinutes": 2400
+      }
+    },
+    {
+      "name": "Monthly overtime after 180h",
+      "type": "MONTHLY_OVERTIME",
+      "enabled": true,
+      "premiumPercent": 50.0,
+      "condition": {
+        "thresholdMinutes": 10800
       }
     }
   ]

@@ -62,6 +62,7 @@ The MVP should allow:
 A worker can:
 
 - create an account
+- verify the registration email before first login
 - log in
 - join a company by company join code
 - join an OPEN shift before it starts or join an ACTIVE shift as a late worker
@@ -121,7 +122,11 @@ Advanced admin features are not required for the first MVP, but the backend arch
 ADMIN user management is deferred until after the mobile MVP.
 The mobile MVP should not include an ADMIN flow.
 
-### 4.4 Mobile dashboard, navigation, and profile
+### 4.4 Registration and email verification
+
+New WORKER and FOREMAN registration reserves one normalized email per account, including accounts awaiting verification. A duplicate registration returns 409 `EMAIL_ALREADY_IN_USE` and tells the user that the address is already registered and to choose another. The user may resend verification to an unverified address through a separate public flow. Registration sends a six-digit one-time code; a new account cannot log in until that code is confirmed. Existing accounts remain verified at rollout, and a confirmed email change keeps the account verified. The user signs in explicitly after confirmation. Verification and resend have expiry, attempt, delivery, and throttling rules in `API.md`; email control reduces fraudulent signups but does not by itself stop bots, so rate limits remain required.
+
+### 4.5 Mobile dashboard, navigation, and profile
 
 WORKER and FOREMAN each have bottom navigation with `Dashboard`, `Shifts`, `Payroll`, and `More`. `Shifts` opens the full role-specific paged list: personal worker attendance history from `GET /api/v1/me/shifts/page` for WORKER, and shifts owned and managed by the foreman from `GET /api/v1/me/managed-shifts/page` for FOREMAN. The legacy endpoints without `/page` remain unchanged arrays for installed-client compatibility and are not the new Shifts-screen pagination contract. `Payroll` opens the existing payroll screen for that role. `More` is selectable but currently has an empty content area, with no feature, message, or promised destination. A separate visible button labelled `Settings` is available to both roles and does not depend on More. It is not a hamburger icon or unnamed menu.
 
@@ -505,6 +510,7 @@ MVP rule types:
 - TIME_OF_DAY
 - DAILY_OVERTIME
 - WEEKLY_OVERTIME
+- MONTHLY_OVERTIME
 - DAY_OF_WEEK
 - HOLIDAY
 
@@ -515,7 +521,7 @@ Future/deferred rule types:
 - worker-specific overrides
 - travel/on-call/consecutive-hours rules
 
-Mobile presentation does not change backend enum values or persisted policy data. `weekStartsOn` is shown as “Week starts on”: it is the first day of the working week, and the weekly overtime counter resets at the beginning of that day in the company timezone. `TIME_OF_DAY` is shown as “Time of day”, never “Time off”; it is a premium in the configured local-time interval and may cross midnight. `DAILY_OVERTIME` applies after its payable-hours threshold within a local calendar day. `WEEKLY_OVERTIME` applies after its payable-hours threshold from the selected week start. `DAY_OF_WEEK` applies on selected local weekdays. `HOLIDAY` applies only to dates manually added by a foreman; there is no country or legal holiday calendar.
+Mobile presentation does not change backend enum values or persisted policy data. `weekStartsOn` is shown as “Week starts on”: it is the first day of the working week, and the weekly overtime counter resets at the beginning of that day in the company timezone. `TIME_OF_DAY` is shown as “Time of day”, never “Time off”; it is a premium in the configured local-time interval and may cross midnight. `DAILY_OVERTIME` applies after its payable-hours threshold within a local calendar day. `WEEKLY_OVERTIME` applies after its payable-hours threshold from the selected week start. `MONTHLY_OVERTIME` applies after its payable-hours threshold within a company-local calendar month, resetting at local midnight on the first day; 180 hours is an example threshold, not a default. `DAY_OF_WEEK` applies on selected local weekdays. `HOLIDAY` applies only to dates manually added by a foreman; there is no country or legal holiday calendar.
 
 Adjustment model:
 
@@ -572,17 +578,19 @@ Segmentation boundaries:
 - shift/payable interval start and end
 - midnight/day boundary in Company.timeZone
 - week boundary based on PayPolicy.weekStartsOn
+- calendar-month boundary in Company.timeZone
 - TIME_OF_DAY start/end, including ranges crossing midnight
 - DAY_OF_WEEK boundary
 - HOLIDAY date boundary
 - DAILY_OVERTIME threshold crossing
 - WEEKLY_OVERTIME threshold crossing
+- MONTHLY_OVERTIME threshold crossing
 - pause/break-adjusted payable interval boundaries if needed by the existing implementation
 
 Overtime context:
 
-- DAILY_OVERTIME and WEEKLY_OVERTIME consider all relevant approved payable intervals for the same worker and company in the policy day/week.
-- Daily and weekly overtime threshold allocation is based on chronological payable interval order in the company/policy timezone.
+- DAILY_OVERTIME, WEEKLY_OVERTIME, and MONTHLY_OVERTIME consider all relevant approved payable intervals for the same worker and company in the policy day/week/calendar month respectively.
+- Daily, weekly, and monthly overtime threshold allocation is based on chronological payable interval order in the company/policy timezone. A session crossing month end contributes time to each calendar month separately.
 - Ordering keys are payable interval/piece start, then attendancePayableStartTime falling back to payable interval start, then required stable DB/test id, then current flag only as the final deterministic fallback.
 - shiftActualStartTime may be included as metadata, but it must not drive overtime allocation before payable interval ordering.
 - Authoritative final calculation uses persisted/closing approved intervals only.
@@ -618,6 +626,7 @@ F. ADD stacking: night +25%, Sunday +50%, overtime +50%, base 20.00 => effective
 G. HIGHEST_ONLY stacking with the same rules and base 20.00 => effective hourly rate 30.00.
 H. Saturday to Sunday shift: Sunday premium starts at the policy timezone day boundary.
 I. Policy modification: old finalized calculations preserve old rule values.
+J. Monthly overtime: with a configured 180-hour threshold and +50% rule, a worker with 179 finalized payable hours in the same company-local month earns base pay for the next hour and base plus 50% for the following hour; the counter resets on the first day of the next month.
 
 Validation:
 
@@ -628,7 +637,7 @@ Validation:
 - 0 is allowed to support temporary/no-op enabled rules.
 - TIME_OF_DAY start/end cannot be equal.
 - TIME_OF_DAY may cross midnight.
-- DAILY_OVERTIME and WEEKLY_OVERTIME thresholds are stored as integer minutes; UI may accept hours and convert to minutes.
+- DAILY_OVERTIME, WEEKLY_OVERTIME, and MONTHLY_OVERTIME thresholds are stored as integer minutes; UI may accept hours and convert to minutes.
 - Overtime threshold must be greater than 0.
 - DAY_OF_WEEK supports any weekday set, not hardcoded Saturday/Sunday.
 - HOLIDAY requires explicit local dates and optional labels.

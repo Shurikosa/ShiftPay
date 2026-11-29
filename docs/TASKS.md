@@ -509,6 +509,41 @@ Forgot password release gate (separate from authenticated own-password change):
 - [ ] Obtain explicit user visual and interaction approval for Login's Forgot
   password action and both recovery steps before release acceptance.
 
+Registration email verification and unique-address release gate:
+
+- [ ] Backend: add persisted verification state with existing users migrated as
+  verified; enforce normalized-email uniqueness for verified and unverified
+  accounts under concurrent registration; return address-free 409
+  `EMAIL_ALREADY_IN_USE` and the user-facing choose-another message.
+- [ ] Backend: add six-digit confirmation and public generic resend endpoints,
+  keyed code digest, expiry, five-attempt budget, cooldown/rolling limits with
+  `Retry-After`, provider-neutral delivery, and unverified-login denial after
+  correct password. Keep password reset and authenticated email change aligned.
+- [ ] Backend tests and security review: cover duplicate races, migration,
+  wrong/expired/reused codes, resend/delivery failure, enumeration, rate
+  limits, and no JWT before verification.
+- [ ] Mobile: add verification step after Register and from
+  `EMAIL_NOT_VERIFIED` Login, clear password input, show duplicate-email
+  guidance, resend/expiry/attempt states, and return to Login after success.
+- [ ] Mobile focused tests and Android/Fabric manual pass for both roles,
+  keyboard, Back, narrow viewport, font scale 1.5, and user visual acceptance.
+- [ ] Prove real verification email delivery in release configuration; a
+  generic response alone does not close this gate.
+
+Monthly overtime release gate:
+
+- [ ] Backend: accept `MONTHLY_OVERTIME` with positive integer
+  `thresholdMinutes`; segment by company-local calendar-month boundary and
+  threshold crossing; allocate approved payable time for the same worker and
+  company in chronological order using the frozen policy on close.
+- [ ] Backend tests: threshold crossing (including 180-hour example), month
+  reset, cross-month and DST work, prior finalized context, stacking,
+  immutable historical snapshots, payout totals, and role privacy.
+- [ ] Mobile FOREMAN Pay Rules: add Monthly overtime rule and hours threshold
+  alongside Daily/Weekly, while keeping money calculation backend-owned.
+- [ ] Mobile tests, focused Android/Fabric manual pass, and user visual
+  acceptance for the new Pay Rules control and displayed breakdown.
+
 - [x] Update the canonical API, product, architecture, mobile UX, visual, and
   task docs for four role tabs, both-role Settings before/after onboarding,
   name/email/password updates, latest-five dashboards, cursor-paged histories,
