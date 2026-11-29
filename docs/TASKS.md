@@ -512,19 +512,29 @@ Forgot password release gate (separate from authenticated own-password change):
 Registration email verification and unique-address release gate:
 
 - [ ] Backend: add persisted verification state with existing users migrated as
-  verified; enforce normalized-email uniqueness for verified and unverified
-  accounts under concurrent registration; return address-free 409
-  `EMAIL_ALREADY_IN_USE` and the user-facing choose-another message.
+  verified; detect historical normalized-email collisions and stop migration
+  with operator diagnostics for manual resolution, without merging accounts or
+  arbitrarily changing addresses; enforce normalized-email uniqueness for
+  verified and unverified accounts under concurrent registration; return
+  address-free 409 `EMAIL_ALREADY_IN_USE` and the choose-another message.
 - [ ] Backend: add six-digit confirmation and public generic resend endpoints,
-  keyed code digest, expiry, five-attempt budget, cooldown/rolling limits with
-  `Retry-After`, provider-neutral delivery, and unverified-login denial after
-  correct password. Keep password reset and authenticated email change aligned.
+  keyed code digest, expiry, per-code five-attempt cycles renewed by successful
+  resend, address cooldown/rolling limits hidden behind the same 202, and a
+  public 429 with `Retry-After` only for trusted-client-IP throttling. Failed
+  or blocked resend preserves the current cycle. Use provider-neutral delivery
+  and deny unverified login after a correct password. Keep password reset and
+  authenticated email change aligned with their separate contracts.
 - [ ] Backend tests and security review: cover duplicate races, migration,
-  wrong/expired/reused codes, resend/delivery failure, enumeration, rate
+  wrong/expired/reused codes, repeated exhausted-cycle 409 without
+  `Retry-After` or extra attempt use, non-exhausted expiry 410, fifth-attempt
+  recovery by successful resend, failed and address-limited resend preserving
+  state, address enumeration and public status/`Retry-After` behavior, rate
   limits, and no JWT before verification.
 - [ ] Mobile: add verification step after Register and from
   `EMAIL_NOT_VERIFIED` Login, clear password input, show duplicate-email
-  guidance, resend/expiry/attempt states, and return to Login after success.
+  guidance, conditional 202 resend copy, local countdown without a delivery
+  claim, expiry/attempt exhaustion and resend recovery states, and return to
+  Login after success.
 - [ ] Mobile focused tests and Android/Fabric manual pass for both roles,
   keyboard, Back, narrow viewport, font scale 1.5, and user visual acceptance.
 - [ ] Prove real verification email delivery in release configuration; a

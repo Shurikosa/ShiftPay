@@ -482,6 +482,21 @@ Rules:
 - show a dedicated code-entry step after registration, with address context,
   six-digit input, resend countdown, expiry and attempt feedback, disabled busy
   actions, Back, keyboard-safe layout, and accessible error announcements
+- after registration or a 202 resend response, use conditional copy such as
+  “If verification is pending, check your email for a code.” Do not claim that
+  a new message was sent: the same 202 covers unknown/verified addresses,
+  address cooldown and rolling limits, and delivery failure. A local 60-second
+  countdown only guides when to try again; it does not prove delivery or that
+  the server accepted a new code. A resend blocked by an address limit leaves
+  any current code and its remaining attempts unchanged. Only trusted-client-IP
+  throttling produces a public 429 with `Retry-After`; invalid email is 400.
+- on the fifth wrong code, show 409 `EMAIL_VERIFICATION_ATTEMPTS_EXHAUSTED`
+  without a `Retry-After` countdown and make that code unusable. Offer resend
+  when allowed by the local countdown; a successfully accepted new delivery
+  starts a new code and five-attempt cycle, while a failed or internally
+  blocked resend leaves the exhausted cycle exhausted. Do not suggest that
+  waiting alone restores attempts or that registering the same email again is
+  the recovery path
 - when Login returns `EMAIL_NOT_VERIFIED` after a correct password, route to
   the same verification step; never retain the password there
 
