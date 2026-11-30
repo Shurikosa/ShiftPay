@@ -69,6 +69,10 @@ public class User {
 	@Column(name = "updated_at", nullable = false)
 	private Instant updatedAt;
 
+	@Setter
+	@Column(name = "email_verified_at")
+	private Instant emailVerifiedAt = Instant.now();
+
 	/**
 	 * Sets creation and update timestamps before the user is first persisted.
 	 */

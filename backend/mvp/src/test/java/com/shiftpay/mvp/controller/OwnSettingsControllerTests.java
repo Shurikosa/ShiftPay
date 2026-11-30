@@ -431,6 +431,7 @@ class OwnSettingsControllerTests {
 							{"email":"%s","password":"password123","firstName":"John","lastName":"Worker","role":"%s"}
 							""".formatted(email, role)))
 				.andExpect(status().isCreated());
+		TestDataCleaner.verifyRegisteredUser(jdbcTemplate, email);
 		MvcResult result = mockMvc.perform(post("/api/v1/auth/login")
 					.contentType(MediaType.APPLICATION_JSON)
 					.content("{\"email\":\"%s\",\"password\":\"password123\"}".formatted(email)))

@@ -581,6 +581,80 @@ class PremiumPayCalculationServiceTests {
 		assertMoney(result.totalAmount(), "120.00000000");
 	}
 
+	@Test
+	void monthlyOvertimeCrossesConfigured180HourThresholdUsingFinalizedContext() {
+		PayPolicyVersion policy = policy(PayPolicyStackingStrategy.ADD,
+				overtimeRule("Monthly overtime", PayPolicyRuleType.MONTHLY_OVERTIME, "50.0000", 10800));
+		Instant currentStart = localInstant(2026, 7, 8, 12, 0);
+		Instant currentEnd = localInstant(2026, 7, 8, 14, 0);
+		PremiumPayCalculationResult result = calculateWithContext(policy, currentStart, currentEnd,
+				previous(localInstant(2026, 7, 1, 0, 0), localInstant(2026, 7, 8, 11, 0)));
+
+		assertThat(result.segments()).hasSize(2);
+		assertSegment(result.segments().get(0), currentStart, localInstant(2026, 7, 8, 13, 0), "3600.000000000");
+		assertThat(result.segments().get(0).appliedRules()).isEmpty();
+		assertSegment(result.segments().get(1), localInstant(2026, 7, 8, 13, 0), currentEnd, "3600.000000000");
+		assertThat(result.segments().get(1).appliedRules()).extracting(AppliedPremiumRule::type)
+				.containsExactly(PayPolicyRuleType.MONTHLY_OVERTIME);
+		assertMoney(result.totalBaseAmount(), "40.00000000");
+		assertMoney(result.totalPremiumAmount(), "10.00000000");
+	}
+
+	@Test
+	void monthlyCounterResetsAtCompanyLocalFirstOfMonthInsideShift() {
+		PayPolicyVersion policy = policy(PayPolicyStackingStrategy.ADD,
+				overtimeRule("Monthly overtime", PayPolicyRuleType.MONTHLY_OVERTIME, "50.0000", 60));
+		Instant start = localInstant(2026, 7, 31, 23, 0);
+		Instant end = localInstant(2026, 8, 1, 2, 0);
+		PremiumPayCalculationResult result = calculateWithContext(policy, start, end,
+				previous(localInstant(2026, 7, 31, 21, 0), localInstant(2026, 7, 31, 22, 0)));
+
+		assertContiguousCoverage(result, start, end, "10800.000000000");
+		assertThat(result.segments()).hasSize(3);
+		assertThat(result.segments().get(0).appliedRules()).extracting(AppliedPremiumRule::type)
+				.containsExactly(PayPolicyRuleType.MONTHLY_OVERTIME);
+		assertThat(result.segments().get(1).appliedRules()).isEmpty();
+		assertThat(result.segments().get(2).appliedRules()).extracting(AppliedPremiumRule::type)
+				.containsExactly(PayPolicyRuleType.MONTHLY_OVERTIME);
+		assertMoney(result.totalPremiumAmount(), "20.00000000");
+	}
+
+	@Test
+	void monthlyThresholdUsesRealElapsedTimeAcrossDstJump() {
+		PayPolicyVersion policy = policy(PayPolicyStackingStrategy.ADD,
+				overtimeRule("Monthly overtime", PayPolicyRuleType.MONTHLY_OVERTIME, "50.0000", 120));
+		Instant start = localInstant(2026, 3, 29, 0, 0);
+		Instant end = localInstant(2026, 3, 29, 4, 0);
+		PremiumPayCalculationResult result = calculate(policy, start, end);
+
+		assertContiguousCoverage(result, start, end, "10800.000000000");
+		assertThat(result.segments().getFirst().appliedRules()).isEmpty();
+		assertThat(result.segments().getLast().appliedRules()).extracting(AppliedPremiumRule::type)
+				.containsExactly(PayPolicyRuleType.MONTHLY_OVERTIME);
+		assertThat(result.segments().getLast().start()).isEqualTo(localInstant(2026, 3, 29, 3, 0));
+		assertMoney(result.totalPremiumAmount(), "10.00000000");
+	}
+
+	@Test
+	void monthlyOvertimeStacksWithNightForAddAndHighestOnly() {
+		PayPolicyRule monthly = overtimeRule("Monthly", PayPolicyRuleType.MONTHLY_OVERTIME, "50.0000", 60);
+		PayPolicyRule night = timeOfDayRule("Night", "25.0000", LocalTime.of(22, 0), LocalTime.of(6, 0), true);
+		Instant start = localInstant(2026, 7, 5, 21, 0);
+		Instant end = localInstant(2026, 7, 5, 23, 0);
+		PremiumPayCalculationResult add = calculate(policy(PayPolicyStackingStrategy.ADD, monthly, night), start, end);
+		PremiumPayCalculationResult highest = calculate(policy(PayPolicyStackingStrategy.HIGHEST_ONLY,
+				overtimeRule("Monthly", PayPolicyRuleType.MONTHLY_OVERTIME, "50.0000", 60),
+				timeOfDayRule("Night", "25.0000", LocalTime.of(22, 0), LocalTime.of(6, 0), true)), start, end);
+
+		assertThat(add.segments().getLast().appliedRules()).extracting(AppliedPremiumRule::name)
+				.containsExactly("Monthly", "Night");
+		assertThat(add.segments().getLast().effectivePremiumPercent()).isEqualByComparingTo("75.0000");
+		assertMoney(add.totalPremiumAmount(), "15.00000000");
+		assertThat(highest.segments().getLast().appliedRules()).extracting(AppliedPremiumRule::name)
+				.containsExactly("Monthly");
+		assertMoney(highest.totalPremiumAmount(), "10.00000000");
+	}
+
 	/**
 	 * PayPolicy.weekStartsOn changes which previous intervals count toward weekly overtime.
 	 */

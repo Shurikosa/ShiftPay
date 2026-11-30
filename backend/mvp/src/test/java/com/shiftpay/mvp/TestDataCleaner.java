@@ -10,6 +10,10 @@ import org.springframework.jdbc.core.JdbcTemplate;
  * violations.</p>
  */
 public final class TestDataCleaner {
+	/** Legacy test fixtures explicitly complete verification before exercising unrelated endpoints. */
+	public static void verifyRegisteredUser(JdbcTemplate jdbcTemplate, String email) {
+		jdbcTemplate.update("update users set email_verified_at = current_timestamp where email = ?", email);
+	}
 
 	/**
 	 * Prevents instantiation of the static cleanup utility.
@@ -23,6 +27,9 @@ public final class TestDataCleaner {
 	 * @param jdbcTemplate JDBC helper connected to the test database
 	 */
 	public static void clean(JdbcTemplate jdbcTemplate) {
+		jdbcTemplate.update("delete from registration_verification_events");
+		jdbcTemplate.update("delete from registration_email_verifications");
+		jdbcTemplate.update("delete from registration_attempt_events");
 		jdbcTemplate.update("delete from password_reset_requests");
 		jdbcTemplate.update("delete from password_reset_events");
 		jdbcTemplate.update("delete from credential_security_events");

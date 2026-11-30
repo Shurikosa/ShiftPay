@@ -290,7 +290,7 @@ public class PayPolicyService {
 	) {
 		return switch (type) {
 			case TIME_OF_DAY -> validateTimeOfDay(condition, fieldPath);
-			case DAILY_OVERTIME, WEEKLY_OVERTIME -> validateOvertime(condition, fieldPath);
+			case DAILY_OVERTIME, WEEKLY_OVERTIME, MONTHLY_OVERTIME -> validateOvertime(condition, fieldPath);
 			case DAY_OF_WEEK -> validateDayOfWeek(condition, fieldPath);
 			case HOLIDAY -> validateHoliday(condition, fieldPath);
 		};

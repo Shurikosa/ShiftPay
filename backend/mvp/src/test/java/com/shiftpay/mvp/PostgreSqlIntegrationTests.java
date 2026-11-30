@@ -3,6 +3,8 @@ package com.shiftpay.mvp;
 import com.shiftpay.mvp.dto.ConfirmMyEmailChangeRequest;
 import com.shiftpay.mvp.dto.ConfirmPasswordResetRequest;
 import com.shiftpay.mvp.dto.RequestPasswordResetResponse;
+import com.shiftpay.mvp.dto.RegisterRequest;
+import com.shiftpay.mvp.dto.UserResponse;
 import com.shiftpay.mvp.dto.UpdateMyPasswordRequest;
 import com.shiftpay.mvp.dto.StartMyEmailChangeRequest;
 import com.shiftpay.mvp.entity.CredentialSecurityEvent;
@@ -26,6 +28,9 @@ import com.shiftpay.mvp.repository.UserRepository;
 import com.shiftpay.mvp.security.AuthenticatedUserPrincipal;
 import com.shiftpay.mvp.security.JwtService;
 import com.shiftpay.mvp.service.EmailChangeDelivery;
+import com.shiftpay.mvp.service.RegistrationEmailDelivery;
+import com.shiftpay.mvp.service.RegistrationEmailVerificationService;
+import com.shiftpay.mvp.service.AuthService;
 import com.shiftpay.mvp.service.EmailChangeService;
 import com.shiftpay.mvp.service.EmailIdentityLockInitializer;
 import com.shiftpay.mvp.service.PasswordResetDelivery;
@@ -127,8 +132,11 @@ class PostgreSqlIntegrationTests {
 	@Autowired PasswordEncoder passwordEncoder;
 	@Autowired PlatformTransactionManager transactionManager;
 	@Autowired CapturingDelivery delivery;
+	@Autowired CapturingRegistrationDelivery registrationDelivery;
 	@Autowired CapturingPasswordResetDelivery resetDelivery;
 	@Autowired PasswordResetService passwordResetService;
+	@Autowired AuthService authService;
+	@Autowired RegistrationEmailVerificationService registrationEmailVerificationService;
 	@Autowired UserService userService;
 
 	@BeforeEach
@@ -139,6 +147,8 @@ class PostgreSqlIntegrationTests {
 		delivery.deliveredCodes.clear();
 		resetDelivery.deliveredCodes.clear();
 		resetDelivery.release = null;
+		registrationDelivery.deliveredCodes.clear();
+		registrationDelivery.deliveryCounts.clear();
 	}
 
 	@Test
@@ -299,22 +309,55 @@ class PostgreSqlIntegrationTests {
 	}
 
 	@Test
-	void cleanPostgreSqlMigratesFromV1ThroughV16() {
+	void cleanPostgreSqlMigratesFromV1ThroughV18() {
 		String schema = "clean_v1_to_v16";
 		Flyway flyway = flyway(schema, null);
 
-		assertThat(flyway.migrate().migrationsExecuted).isEqualTo(16);
+		assertThat(flyway.migrate().migrationsExecuted).isEqualTo(18);
 		JdbcTemplate isolated = isolatedJdbc(schema);
 		assertThat(isolated.queryForObject(
 				"select version from flyway_schema_history where success order by installed_rank desc limit 1",
-				String.class)).isEqualTo("16");
+				String.class)).isEqualTo("18");
 		assertThat(isolated.queryForObject(
 				"select count(*) from information_schema.columns where table_schema = ? and table_name = 'users' and column_name = 'credential_version'",
 				Long.class, schema)).isEqualTo(1);
 	}
 
 	@Test
-	void representativeV14DataSurvivesUpgradeToV16() {
+	void normalizedEmailCollisionStopsMigrationWithAccountIdsAndCanBeResolvedManually() {
+		String schema = "normalized_email_collision";
+		Flyway v16 = flyway(schema, MigrationVersion.fromVersion("16"));
+		v16.migrate();
+		JdbcTemplate isolated = isolatedJdbc(schema);
+		Long first = isolated.queryForObject("""
+				insert into users (email, password_hash, first_name, last_name, role)
+				values (?, 'hash', 'First', 'Worker', 'WORKER') returning id
+				""", Long.class, "\tCollision@Example.com\u001f");
+		Long second = isolated.queryForObject("""
+				insert into users (email, password_hash, first_name, last_name, role)
+				values (?, 'hash', 'Second', 'Worker', 'WORKER') returning id
+				""", Long.class, "collision@example.com");
+
+		assertThatThrownBy(() -> flyway(schema, null).migrate())
+				.satisfies(failure -> {
+					Throwable root = failure;
+					while (root.getCause() != null) root = root.getCause();
+					assertThat(root.getMessage()).contains(first.toString(), second.toString());
+				});
+		assertThat(isolated.queryForObject("select count(*) from users", Long.class)).isEqualTo(2);
+		assertThat(isolated.queryForObject("select email from users where id = ?", String.class, first))
+				.isEqualTo("\tCollision@Example.com\u001f");
+		assertThat(isolated.queryForObject("select email from users where id = ?", String.class, second))
+				.isEqualTo("collision@example.com");
+
+		isolated.update("delete from users where id = ?", second);
+		assertThat(flyway(schema, null).migrate().migrationsExecuted).isEqualTo(1);
+		assertThat(isolated.queryForObject("select email from users where id = ?", String.class, first))
+				.isEqualTo("collision@example.com");
+	}
+
+	@Test
+	void representativeV14DataSurvivesUpgradeToV18() {
 		String schema = "upgrade_v14_to_v16";
 		Flyway v14 = flyway(schema, MigrationVersion.fromVersion("14"));
 		v14.migrate();
@@ -326,7 +369,7 @@ class PostgreSqlIntegrationTests {
 				""", Long.class);
 		Long userId = isolated.queryForObject("""
 				insert into users (email, password_hash, first_name, last_name, role, company_id)
-				values ('existing@example.com', 'bcrypt-hash', 'Existing', 'Worker', 'WORKER', ?) returning id
+				values ('Existing@Example.com', 'bcrypt-hash', 'Existing', 'Worker', 'WORKER', ?) returning id
 				""", Long.class, companyId);
 		Long foremanId = isolated.queryForObject("""
 				insert into users (email, password_hash, first_name, last_name, role, company_id)
@@ -343,8 +386,16 @@ class PostgreSqlIntegrationTests {
 				values (?, ?, 'JOINED', 20.00, 0)
 				""", shiftId, userId);
 
-		assertThat(flyway(schema, null).migrate().migrationsExecuted).isEqualTo(2);
+		assertThat(flyway(schema, null).migrate().migrationsExecuted).isEqualTo(4);
 		assertThat(isolated.queryForObject("select count(*) from users", Long.class)).isEqualTo(2);
+		assertThat(isolated.queryForObject("select email from users where id = ?", String.class, userId))
+				.isEqualTo("existing@example.com");
+		assertThat(isolated.queryForObject("select email_verified_at is not null from users where id = ?", Boolean.class, userId))
+				.isTrue();
+		assertThatThrownBy(() -> isolated.update("""
+				insert into users (email, password_hash, first_name, last_name, role)
+				values ('existing@example.com', 'hash', 'Duplicate', 'Worker', 'WORKER')
+				""")).isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
 		assertThat(isolated.queryForObject("select count(*) from shift_sessions", Long.class)).isEqualTo(1);
 		assertThat(isolated.queryForObject("select count(*) from shift_attendance", Long.class)).isEqualTo(1);
 		assertThat(isolated.queryForObject(
@@ -353,6 +404,63 @@ class PostgreSqlIntegrationTests {
 				"select count(*) from email_identity_locks where normalized_email = 'existing@example.com'",
 				Long.class)).isEqualTo(1);
 		assertThat(isolated.queryForObject("select count(*) from password_reset_requests", Long.class)).isZero();
+	}
+
+	@Test
+	void concurrentNormalizedRegistrationsHaveOnePostgreSqlWinner() throws Exception {
+		List<Outcome> outcomes = runConcurrently(
+				() -> authService.register(new RegisterRequest("Race@Example.com", "password123", "Race", "One",
+						Role.WORKER), "192.0.2.41"),
+				() -> authService.register(new RegisterRequest("race@example.com", "password123", "Race", "Two",
+						Role.FOREMAN), "192.0.2.42"));
+		assertThat(outcomes).filteredOn(Outcome::success).hasSize(1);
+		assertThat(outcomes).filteredOn(outcome -> "EMAIL_ALREADY_IN_USE".equals(outcome.errorCode())).hasSize(1);
+		assertThat(jdbcTemplate.queryForObject("select count(*) from users where email = 'race@example.com'", Integer.class))
+				.isEqualTo(1);
+		assertThat(jdbcTemplate.queryForObject("select count(*) from registration_email_verifications", Integer.class))
+				.isEqualTo(1);
+	}
+
+	@Test
+	void reRegistrationAfterEmailChangeHonorsRecentRegistrationDeliveryAndCanResendLater() throws Exception {
+		String reclaimedAddress = "reused-registration@example.com";
+		UserResponse firstResponse = authService.register(new RegisterRequest(reclaimedAddress, "password123",
+				"First", "Owner", Role.WORKER), "192.0.2.51");
+		assertThat(firstResponse.email()).isEqualTo(reclaimedAddress);
+		String initialCode = awaitRegistrationCode(reclaimedAddress);
+		awaitRegistrationAccepted(reclaimedAddress);
+		registrationEmailVerificationService.confirm(reclaimedAddress, initialCode, "192.0.2.51");
+		User firstOwner = userRepository.findByEmail(reclaimedAddress).orElseThrow();
+		AuthenticatedUserPrincipal firstPrincipal = principal(firstOwner);
+
+		emailChangeService.start(new StartMyEmailChangeRequest("password123", "moved-away@example.com"), firstPrincipal);
+		String moveCode = delivery.deliveredCodes.get("moved-away@example.com");
+		assertThat(moveCode).matches("[0-9]{6}");
+		emailChangeService.confirm(new ConfirmMyEmailChangeRequest(moveCode), firstPrincipal);
+		assertThat(userRepository.existsByEmail(reclaimedAddress)).isFalse();
+		assertThat(registrationDelivery.deliveredCodes.get(reclaimedAddress)).isEqualTo(initialCode);
+		assertThat(registrationDelivery.deliveryCounts.get(reclaimedAddress).get()).isEqualTo(1);
+
+		UserResponse secondResponse = authService.register(new RegisterRequest(reclaimedAddress, "password123",
+				"Second", "Owner", Role.FOREMAN), "192.0.2.52");
+		assertThat(secondResponse.email()).isEqualTo(reclaimedAddress);
+		assertThat(registrationDelivery.deliveredCodes.get(reclaimedAddress)).isEqualTo(initialCode);
+		assertThat(jdbcTemplate.queryForObject("select code_digest is null and not delivery_accepted "
+				+ "from registration_email_verifications v join users u on u.id = v.user_id where u.email = ?",
+				Boolean.class, reclaimedAddress)).isTrue();
+		assertThat(jdbcTemplate.queryForObject("select count(*) from registration_verification_events "
+				+ "where event_type = 'MESSAGE'", Integer.class)).isEqualTo(1);
+
+		jdbcTemplate.update("update registration_verification_events set occurred_at = ? "
+				+ "where event_type = 'MESSAGE'", Timestamp.from(Instant.now().minusSeconds(61)));
+		registrationEmailVerificationService.resend(reclaimedAddress, "192.0.2.53");
+		String resentCode = awaitDifferentRegistrationCode(reclaimedAddress, initialCode);
+		awaitRegistrationAccepted(reclaimedAddress);
+		assertThat(resentCode).isNotEqualTo(initialCode);
+		assertThat(registrationDelivery.deliveryCounts.get(reclaimedAddress).get()).isEqualTo(2);
+		assertThat(jdbcTemplate.queryForObject("select code_digest is not null and delivery_accepted "
+				+ "from registration_email_verifications v join users u on u.id = v.user_id where u.email = ?",
+				Boolean.class, reclaimedAddress)).isTrue();
 	}
 
 	@Test
@@ -713,6 +821,34 @@ class PostgreSqlIntegrationTests {
 		return userRepository.saveAndFlush(user);
 	}
 
+	private String awaitRegistrationCode(String email) throws InterruptedException {
+		for (int attempt = 0; attempt < 100; attempt++) {
+			String code = registrationDelivery.deliveredCodes.get(email);
+			if (code != null) return code;
+			Thread.sleep(20);
+		}
+		throw new AssertionError("Registration verification mail was not delivered");
+	}
+
+	private String awaitDifferentRegistrationCode(String email, String oldCode) throws InterruptedException {
+		for (int attempt = 0; attempt < 100; attempt++) {
+			String code = registrationDelivery.deliveredCodes.get(email);
+			if (code != null && !code.equals(oldCode)) return code;
+			Thread.sleep(20);
+		}
+		throw new AssertionError("Registration resend code was not delivered");
+	}
+
+	private void awaitRegistrationAccepted(String email) throws InterruptedException {
+		for (int attempt = 0; attempt < 100; attempt++) {
+			Boolean accepted = jdbcTemplate.queryForObject("select v.delivery_accepted from registration_email_verifications v "
+					+ "join users u on u.id = v.user_id where u.email = ?", Boolean.class, email);
+			if (Boolean.TRUE.equals(accepted)) return;
+			Thread.sleep(20);
+		}
+		throw new AssertionError("Registration delivery acceptance was not persisted");
+	}
+
 	private PendingEmailChange pending(User user, String target, String code) {
 		PendingEmailChange pending = new PendingEmailChange();
 		pending.setUser(user);
@@ -779,6 +915,22 @@ class PostgreSqlIntegrationTests {
 		@Primary
 		CapturingPasswordResetDelivery postgresResetDelivery() {
 			return new CapturingPasswordResetDelivery();
+		}
+
+		@Bean
+		@Primary
+		CapturingRegistrationDelivery postgresRegistrationDelivery() {
+			return new CapturingRegistrationDelivery();
+		}
+	}
+
+	static final class CapturingRegistrationDelivery implements RegistrationEmailDelivery {
+		private final Map<String, String> deliveredCodes = new ConcurrentHashMap<>();
+		private final Map<String, AtomicInteger> deliveryCounts = new ConcurrentHashMap<>();
+		@Override public boolean deliver(Message message) {
+			deliveredCodes.put(message.recipient(), message.code());
+			deliveryCounts.computeIfAbsent(message.recipient(), ignored -> new AtomicInteger()).incrementAndGet();
+			return true;
 		}
 	}
 

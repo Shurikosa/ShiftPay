@@ -1156,6 +1156,7 @@ class PayoutRequestControllerTests {
 								}
 								""".formatted(email, role)))
 				.andExpect(status().isCreated());
+		TestDataCleaner.verifyRegisteredUser(jdbcTemplate, email);
 		return login(email);
 	}
 

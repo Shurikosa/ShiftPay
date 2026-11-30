@@ -47,7 +47,8 @@ public class PremiumPayCalculationService {
 			PayPolicyRuleType.DAY_OF_WEEK,
 			PayPolicyRuleType.HOLIDAY,
 			PayPolicyRuleType.DAILY_OVERTIME,
-			PayPolicyRuleType.WEEKLY_OVERTIME
+			PayPolicyRuleType.WEEKLY_OVERTIME,
+			PayPolicyRuleType.MONTHLY_OVERTIME
 	);
 
 	/**
@@ -374,7 +375,7 @@ public class PremiumPayCalculationService {
 			case TIME_OF_DAY -> appliesTimeOfDay(rule.condition(), localStart.toLocalTime());
 			case DAY_OF_WEEK -> appliesDayOfWeek(rule.condition(), localStart);
 			case HOLIDAY -> appliesHoliday(rule.condition(), localStart);
-			case DAILY_OVERTIME, WEEKLY_OVERTIME -> appliesOvertime(rule, segmentStart, overtimeRanges);
+			case DAILY_OVERTIME, WEEKLY_OVERTIME, MONTHLY_OVERTIME -> appliesOvertime(rule, segmentStart, overtimeRanges);
 		};
 	}
 
@@ -426,7 +427,9 @@ public class PremiumPayCalculationService {
 	) {
 		Map<RuleSnapshot, List<InstantRange>> ranges = new HashMap<>();
 		for (RuleSnapshot rule : rules) {
-			if (rule.type() == PayPolicyRuleType.DAILY_OVERTIME || rule.type() == PayPolicyRuleType.WEEKLY_OVERTIME) {
+			if (rule.type() == PayPolicyRuleType.DAILY_OVERTIME
+					|| rule.type() == PayPolicyRuleType.WEEKLY_OVERTIME
+					|| rule.type() == PayPolicyRuleType.MONTHLY_OVERTIME) {
 				ranges.put(rule, overtimeRanges(intervalStart, intervalEnd, zone, weekStartsOn, rule, calculationContext));
 			}
 		}
@@ -560,6 +563,9 @@ public class PremiumPayCalculationService {
 		if (ruleType == PayPolicyRuleType.DAILY_OVERTIME) {
 			return localDate.atStartOfDay(zone).toInstant();
 		}
+		if (ruleType == PayPolicyRuleType.MONTHLY_OVERTIME) {
+			return localDate.withDayOfMonth(1).atStartOfDay(zone).toInstant();
+		}
 		int daysSinceWeekStart = Math.floorMod(
 				localDate.getDayOfWeek().getValue() - weekStartsOn.getValue(),
 				7
@@ -571,6 +577,9 @@ public class PremiumPayCalculationService {
 		ZonedDateTime localPeriodStart = periodStart.atZone(zone);
 		if (ruleType == PayPolicyRuleType.DAILY_OVERTIME) {
 			return localPeriodStart.toLocalDate().plusDays(1).atStartOfDay(zone).toInstant();
+		}
+		if (ruleType == PayPolicyRuleType.MONTHLY_OVERTIME) {
+			return localPeriodStart.toLocalDate().plusMonths(1).atStartOfDay(zone).toInstant();
 		}
 		return localPeriodStart.toLocalDate().plusWeeks(1).atStartOfDay(zone).toInstant();
 	}

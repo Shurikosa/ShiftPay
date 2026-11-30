@@ -403,6 +403,7 @@ class CompanyControllerTests {
 								}
 								""".formatted(email, role)))
 				.andExpect(status().isCreated());
+		TestDataCleaner.verifyRegisteredUser(jdbcTemplate, email);
 
 		return login(email);
 	}
