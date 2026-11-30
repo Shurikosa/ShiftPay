@@ -123,4 +123,29 @@ describe("pay policy API", () => {
       })
     );
   });
+
+  it("round-trips the backend MONTHLY_OVERTIME enum and integer minutes", async () => {
+    const rule = {
+      name: "Month end",
+      type: "MONTHLY_OVERTIME",
+      enabled: true,
+      premiumPercent: 50,
+      condition: { thresholdMinutes: 10800 }
+    } as const;
+    const loaded = { ...policy, rules: [{ id: 3, ...rule }] };
+    const saved = { ...loaded, version: 4, rules: [{ id: 4, ...rule }] };
+    fetchMock.mockResolvedValueOnce(successfulResponse(loaded)).mockResolvedValueOnce(successfulResponse(saved));
+
+    await expect(getMyPayPolicy("token")).resolves.toEqual(loaded);
+    await expect(updateMyPayPolicy("token", {
+      weekStartsOn: loaded.weekStartsOn,
+      stackingStrategy: loaded.stackingStrategy,
+      rules: [rule]
+    })).resolves.toEqual(saved);
+    expect(JSON.parse(fetchMock.mock.calls[1]?.[1].body)).toEqual({
+      weekStartsOn: loaded.weekStartsOn,
+      stackingStrategy: loaded.stackingStrategy,
+      rules: [rule]
+    });
+  });
 });

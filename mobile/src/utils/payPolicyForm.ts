@@ -26,24 +26,23 @@ export type TimeOfDayRuleForm = PayPolicyRuleFormBase<
   }
 >;
 
-export type DailyOvertimeRuleForm = PayPolicyRuleFormBase<
-  "DAILY_OVERTIME",
-  {
-    thresholdMinutes: string;
-    thresholdHours: string;
-    /** Loaded minutes remain authoritative until the displayed hours are edited. */
-    thresholdHoursEdited?: boolean;
-  }
->;
+type OvertimeConditionForm = {
+  thresholdMinutes: string;
+  thresholdHours: string;
+  /** Loaded minutes remain authoritative until the displayed hours are edited. */
+  thresholdHoursEdited?: boolean;
+};
+
+export type DailyOvertimeRuleForm = PayPolicyRuleFormBase<"DAILY_OVERTIME", OvertimeConditionForm>;
 
 export type WeeklyOvertimeRuleForm = PayPolicyRuleFormBase<
   "WEEKLY_OVERTIME",
-  {
-    thresholdMinutes: string;
-    thresholdHours: string;
-    thresholdHoursEdited?: boolean;
-  }
+  OvertimeConditionForm
 >;
+
+export type MonthlyOvertimeRuleForm = PayPolicyRuleFormBase<"MONTHLY_OVERTIME", OvertimeConditionForm>;
+
+type OvertimeRuleForm = DailyOvertimeRuleForm | WeeklyOvertimeRuleForm | MonthlyOvertimeRuleForm;
 
 export type DayOfWeekRuleForm = PayPolicyRuleFormBase<
   "DAY_OF_WEEK",
@@ -67,8 +66,7 @@ export type HolidayRuleForm = PayPolicyRuleFormBase<
 
 export type PayPolicyRuleForm =
   | TimeOfDayRuleForm
-  | DailyOvertimeRuleForm
-  | WeeklyOvertimeRuleForm
+  | OvertimeRuleForm
   | DayOfWeekRuleForm
   | HolidayRuleForm;
 
@@ -151,6 +149,7 @@ function toRuleForm(rule: PayPolicyRule, index: number): PayPolicyRuleForm {
       };
     case "DAILY_OVERTIME":
     case "WEEKLY_OVERTIME":
+    case "MONTHLY_OVERTIME":
       return {
         ...base,
         type: rule.type,
@@ -213,6 +212,7 @@ export function createEmptyPayPolicyRule(
       };
     case "DAILY_OVERTIME":
     case "WEEKLY_OVERTIME":
+    case "MONTHLY_OVERTIME":
       return {
         ...base,
         type,
@@ -340,7 +340,7 @@ function validateTimeOfDayRule(
 }
 
 function validateOvertimeRule(
-  rule: DailyOvertimeRuleForm | WeeklyOvertimeRuleForm,
+  rule: OvertimeRuleForm,
   path: string,
   errors: PayPolicyFormErrors
 ): void {
@@ -399,6 +399,7 @@ export function validatePayPolicyForm(form: PayPolicyForm): PayPolicyFormErrors 
         break;
       case "DAILY_OVERTIME":
       case "WEEKLY_OVERTIME":
+      case "MONTHLY_OVERTIME":
         validateOvertimeRule(rule, path, errors);
         break;
       case "DAY_OF_WEEK":
@@ -432,6 +433,7 @@ function serializeRule(rule: PayPolicyRuleForm): UpdatePayPolicyRule {
       };
     case "DAILY_OVERTIME":
     case "WEEKLY_OVERTIME":
+    case "MONTHLY_OVERTIME":
       return {
         ...base,
         type: rule.type,
@@ -485,6 +487,7 @@ function conditionPathExists(rule: PayPolicyRuleForm, suffix: string): boolean {
       return suffix === "condition.startTime" || suffix === "condition.endTime";
     case "DAILY_OVERTIME":
     case "WEEKLY_OVERTIME":
+    case "MONTHLY_OVERTIME":
       return suffix === "condition.thresholdMinutes" || suffix === "condition.thresholdHours";
     case "DAY_OF_WEEK":
       return suffix === "condition.weekdays";
@@ -672,6 +675,7 @@ function collectChangedFieldPaths(
           break;
         case "DAILY_OVERTIME":
         case "WEEKLY_OVERTIME":
+        case "MONTHLY_OVERTIME":
           if (
             nextRule.type === previousRule.type &&
             (previousRule.condition.thresholdMinutes !== nextRule.condition.thresholdMinutes ||

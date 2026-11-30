@@ -8,7 +8,7 @@ import {
   View,
   type KeyboardEvent
 } from "react-native";
-import { getErrorMessage } from "../api/errors";
+import { ApiError, getErrorMessage } from "../api/errors";
 import { Button } from "../components/Button";
 import { Card } from "../components/Card";
 import { Feedback } from "../components/Feedback";
@@ -19,6 +19,7 @@ import {
 } from "../components/SegmentedControl";
 import { Screen } from "../components/Screen";
 import { useAuth } from "../context/AuthContext";
+import { resendCooldownKey, resendCooldownSeconds, usePublicAuthRequests } from "../context/PublicAuthRequests";
 import type { MobileRegistrationRole } from "../types/auth";
 import type { AuthStackParamList } from "../types/navigation";
 import { theme } from "../utils/theme";
@@ -81,11 +82,13 @@ export function RegisterScreen({ navigation, route }: RegisterScreenProps) {
   const [password, setPassword] = useState("");
   const [role, setRole] = useState<MobileRegistrationRole>(initialRole);
   const [errors, setErrors] = useState<RegisterErrors>({});
-  const [submitting, setSubmitting] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
+  const [duplicateEmail, setDuplicateEmail] = useState<string | null>(null);
+  const requests = usePublicAuthRequests();
+  const retrySeconds = requests.retrySeconds("register");
+  const submitting = requests.pendingAction("register") !== null;
   const [keyboardBottomInset, setKeyboardBottomInset] = useState(0);
   const mounted = useRef(true);
-  const submitInFlight = useRef(false);
   const keyboardScrollInset =
     Platform.OS === "android" && keyboardBottomInset > 0
       ? { paddingBottom: keyboardBottomInset }
@@ -120,6 +123,11 @@ export function RegisterScreen({ navigation, route }: RegisterScreenProps) {
     };
   }, []);
 
+  useEffect(() => navigation.addListener?.("beforeRemove", () => {
+    mounted.current = false;
+    setPassword("");
+  }), [navigation]);
+
   const validate = (): boolean => {
     const nextErrors: RegisterErrors = {};
 
@@ -144,12 +152,10 @@ export function RegisterScreen({ navigation, route }: RegisterScreenProps) {
   };
 
   const handleSubmit = () => {
-    if (submitInFlight.current || !validate()) {
+    if (!mounted.current || submitting || retrySeconds > 0 || !validate() || !requests.beginRequest("register", "register")) {
       return;
     }
 
-    submitInFlight.current = true;
-    setSubmitting(true);
     setLocalError(null);
 
     const payload = {
@@ -165,22 +171,39 @@ export function RegisterScreen({ navigation, route }: RegisterScreenProps) {
         clearError();
         return register(payload);
       })
-      .then(() => {
+      .then((user) => {
+        requests.startCooldown(resendCooldownKey(user.email), resendCooldownSeconds);
         if (mounted.current) {
-          navigation.replace("Login");
+          setPassword("");
+          Keyboard.dismiss();
+          navigation.replace("VerifyRegistrationEmail", { email: user.email });
         }
       })
       .catch((error) => {
-        if (mounted.current) {
+        const rateLimited = error instanceof ApiError && error.status === 429 && error.details?.code === "REGISTRATION_RATE_LIMITED";
+        if (rateLimited) requests.startCooldown("register", error.retryAfterSeconds ?? 0);
+        if (!mounted.current) return;
+
+        if (error instanceof ApiError && error.status === 409 && error.details?.code === "EMAIL_ALREADY_IN_USE") {
+          setDuplicateEmail(payload.email);
+          setLocalError("This email address is already registered. Please choose another.");
+        } else if (rateLimited) {
+          setLocalError("Too many registration attempts. Please try again later.");
+        } else {
           setLocalError(getErrorMessage(error));
         }
       })
       .finally(() => {
-        submitInFlight.current = false;
-        if (mounted.current) {
-          setSubmitting(false);
-        }
+        requests.finishRequest("register");
       });
+  };
+
+  const openVerification = () => {
+    if (submitting || duplicateEmail === null) return;
+    setPassword("");
+    clearError();
+    Keyboard.dismiss();
+    navigation.navigate("VerifyRegistrationEmail", { email: duplicateEmail });
   };
 
   const errorMessage = localError ?? authError;
@@ -208,6 +231,12 @@ export function RegisterScreen({ navigation, route }: RegisterScreenProps) {
           <View style={styles.form} testID="register-form-content">
             {errorMessage ? (
               <Feedback
+                action={duplicateEmail === null ? undefined : {
+                  accessibilityHint: "Opens code entry and lets you request another email if verification is pending.",
+                  disabled: submitting,
+                  label: "Verify this email",
+                  onPress: openVerification
+                }}
                 message={errorMessage}
                 testID="register-feedback"
                 title="Registration failed"
@@ -262,7 +291,14 @@ export function RegisterScreen({ navigation, route }: RegisterScreenProps) {
                   keyboardType="email-address"
                   label="Email"
                   leadingIcon="email"
-                  onChangeText={setEmail}
+                  onChangeText={(value) => {
+                    setEmail(value);
+                    if (duplicateEmail !== null) {
+                      setDuplicateEmail(null);
+                      setLocalError(null);
+                      clearError();
+                    }
+                  }}
                   placeholder="worker@example.com"
                   returnKeyType="next"
                   textContentType="emailAddress"
@@ -305,7 +341,13 @@ export function RegisterScreen({ navigation, route }: RegisterScreenProps) {
             </View>
 
             <View style={styles.actions} testID="register-actions">
+              {retrySeconds > 0 ? (
+                <Text style={styles.groupDescription}>
+                  Try again in {retrySeconds}s.
+                </Text>
+              ) : null}
               <Button
+                disabled={retrySeconds > 0}
                 label="Create account"
                 loading={submitting}
                 onPress={handleSubmit}
@@ -316,6 +358,8 @@ export function RegisterScreen({ navigation, route }: RegisterScreenProps) {
                 label="Back to login"
                 leadingIcon="back"
                 onPress={() => {
+                  clearError();
+                  Keyboard.dismiss();
                   navigation.goBack();
                 }}
                 testID="register-back"

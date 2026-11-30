@@ -542,17 +542,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     throw new ApiError("Sign in required.", 401);
   }, [commitSession]);
 
-  const register = useCallback(async (payload: RegisterRequest) => {
-    setError(null);
-
-    try {
-      return await registerUser(payload);
-    } catch (caughtError) {
-      setError(getErrorMessage(caughtError));
-      throw caughtError;
-    }
-  }, []);
-
   const signOut = useCallback(async () => {
     const previousSession = sessionRef.current;
     const logoutGeneration = ++generationRef.current;
@@ -603,7 +592,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       reconcileCredentialSession,
       retrySessionRecovery,
       signIn,
-      register,
+      register: registerUser,
       signOut,
       clearError: clearErrorValue
     }),
@@ -613,7 +602,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       applyCompany,
       clearErrorValue,
       error,
-      register,
       refreshCurrentUser,
       reconcileCredentialSession,
       retrySessionRecovery,

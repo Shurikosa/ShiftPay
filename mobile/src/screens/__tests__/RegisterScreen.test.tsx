@@ -33,6 +33,7 @@ import type {
 } from "../../types/auth";
 import { theme } from "../../utils/theme";
 import { RegisterScreen } from "../RegisterScreen";
+import { PublicAuthRequestsProvider } from "../../context/PublicAuthRequests";
 
 jest.mock("@expo/vector-icons/Ionicons", () => {
   const actualReact = jest.requireActual<typeof import("react")>("react");
@@ -422,7 +423,7 @@ describe("RegisterScreen", () => {
     const screenProps = getScreenProps(initialRole);
 
     await act(async () => {
-      view = create(<RegisterScreen {...screenProps} />);
+      view = create(<PublicAuthRequestsProvider><RegisterScreen {...screenProps} /></PublicAuthRequestsProvider>);
     });
 
     return view!;
@@ -588,7 +589,8 @@ describe("RegisterScreen", () => {
     expect(register).not.toHaveBeenCalled();
   });
 
-  it("submits trimmed identity/email, exact password, selected role, and replaces Login", async () => {
+  it("submits trimmed identity/email and the exact password, then opens verification", async () => {
+    register.mockResolvedValueOnce({ ...registeredUser, email: "foreman@example.com", role: "FOREMAN" });
     const rendered = await renderRegister();
     enterRegistration(rendered, {
       email: "  foreman@example.com  ",
@@ -613,7 +615,10 @@ describe("RegisterScreen", () => {
       password: "  exact password  ",
       role: "FOREMAN"
     });
-    expect(replace).toHaveBeenCalledWith("Login");
+    expect(replace).toHaveBeenCalledWith("VerifyRegistrationEmail", {
+      email: "foreman@example.com"
+    });
+    expect(findField(rendered, "Password").props.value).toBe("");
   });
 
   it("returns to Login through the existing back behavior", async () => {
@@ -629,8 +634,9 @@ describe("RegisterScreen", () => {
 
   it("shows an exact duplicate-email backend error and preserves values", async () => {
     const duplicateError = new ApiError(
-      "User with email already exists: worker@example.com",
-      409
+      "Email already registered",
+      409,
+      { status: 409, error: "Conflict", message: "Email already registered", code: "EMAIL_ALREADY_IN_USE" }
     );
     register.mockRejectedValueOnce(duplicateError);
     const rendered = await renderRegister();
@@ -642,7 +648,7 @@ describe("RegisterScreen", () => {
     });
 
     expect(rendered.root.findByType(Feedback).props).toMatchObject({
-      message: "User with email already exists: worker@example.com",
+      message: "This email address is already registered. Please choose another.",
       title: "Registration failed",
       tone: "error"
     });
@@ -683,7 +689,7 @@ describe("RegisterScreen", () => {
       register.mock.invocationCallOrder[0]!
     );
     await act(async () => {
-      rendered.update(<RegisterScreen {...getScreenProps()} />);
+      rendered.update(<PublicAuthRequestsProvider><RegisterScreen {...getScreenProps()} /></PublicAuthRequestsProvider>);
     });
     expect(rendered.root.findAllByType(Feedback)).toHaveLength(0);
     expect(findNativeButton(rendered, "Create account").props).toMatchObject({
@@ -721,7 +727,7 @@ describe("RegisterScreen", () => {
       password: "kept password",
       role: "WORKER"
     });
-    expect(replace).toHaveBeenCalledWith("Login");
+    expect(replace).toHaveBeenCalledWith("VerifyRegistrationEmail", expect.any(Object));
   });
 
   it("catches a synchronous register throw, finalizes, and permits retry", async () => {
@@ -748,7 +754,7 @@ describe("RegisterScreen", () => {
       await flushPromises();
     });
     expect(register).toHaveBeenCalledTimes(2);
-    expect(replace).toHaveBeenCalledWith("Login");
+    expect(replace).toHaveBeenCalledWith("VerifyRegistrationEmail", expect.any(Object));
   });
 
   it("blocks duplicate pending registration and exposes native busy state", async () => {
@@ -811,7 +817,7 @@ describe("RegisterScreen", () => {
       await flushPromises();
     });
     expect(findButton(rendered, "Create account").props.loading).toBe(false);
-    expect(replace).toHaveBeenCalledWith("Login");
+    expect(replace).toHaveBeenCalledWith("VerifyRegistrationEmail", expect.any(Object));
   });
 
   it("does not navigate or update the unmounted screen after async completion", async () => {

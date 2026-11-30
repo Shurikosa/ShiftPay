@@ -93,6 +93,34 @@ describe("pay policy form mapping and validation", () => {
       condition: { thresholdMinutes: 1 }
     });
   });
+
+  it("leaves a new monthly threshold empty and requires positive whole minutes", () => {
+    const rule = createEmptyPayPolicyRule("MONTHLY_OVERTIME");
+    if (rule.type !== "MONTHLY_OVERTIME") throw new Error("Expected monthly overtime");
+    const form = hydratePayPolicyForm(emptyPolicy());
+    form.rules = [{ ...rule, name: "Monthly", premiumPercent: "50" }];
+
+    expect(rule.condition.thresholdHours).toBe("");
+    expect(validatePayPolicyForm(form)["rules[0].condition.thresholdMinutes"]).toBeDefined();
+
+    for (const thresholdHours of ["0", "-1", "180.01"]) {
+      form.rules = [{
+        ...rule, name: "Monthly", premiumPercent: "50",
+        condition: { ...rule.condition, thresholdHours }
+      }];
+      expect(validatePayPolicyForm(form)["rules[0].condition.thresholdMinutes"]).toBeDefined();
+    }
+
+    form.rules = [{
+      ...rule, name: "Monthly", premiumPercent: "50",
+      condition: { ...rule.condition, thresholdHours: "180" }
+    }];
+    expect(validatePayPolicyForm(form)).toEqual({});
+    expect(serializePayPolicyForm(form).rules).toEqual([{
+      name: "Monthly", type: "MONTHLY_OVERTIME", enabled: true, premiumPercent: 50,
+      condition: { thresholdMinutes: 10800 }
+    }]);
+  });
   it("round-trips an empty policy and preserves a backend-returned week start", () => {
     const form = hydratePayPolicyForm(
       emptyPolicy({

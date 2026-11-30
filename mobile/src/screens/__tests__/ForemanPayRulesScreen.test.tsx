@@ -1484,6 +1484,14 @@ describe("ForemanPayRulesScreen", () => {
             condition: { thresholdMinutes: 2400 }
           },
           {
+            id: 6,
+            name: "Monthly",
+            type: "MONTHLY_OVERTIME",
+            enabled: true,
+            premiumPercent: 50,
+            condition: { thresholdMinutes: 10800 }
+          },
+          {
             id: 4,
             name: "Weekend",
             type: "DAY_OF_WEEK",
@@ -1514,8 +1522,10 @@ describe("ForemanPayRulesScreen", () => {
     expect(findFields(renderer, "End local time")).toHaveLength(1);
     expect(findFields(renderer, "Threshold hours").map((field) => field.props.value)).toEqual([
       "8.5",
-      "40"
+      "40",
+      "180"
     ]);
+    expect(renderedOutput(renderer)).toContain("The counter resets on the first day of each month.");
     expect(findFields(renderer, "Date (YYYY-MM-DD)")).toHaveLength(2);
     expect(findFields(renderer, "Label (optional)")).toHaveLength(2);
     expect(renderedOutput(renderer)).toContain("Choose every company-local weekday");
@@ -1533,14 +1543,15 @@ describe("ForemanPayRulesScreen", () => {
       percentages[0]?.props.onChangeText("26.5");
       percentages[1]?.props.onChangeText("51.25");
       percentages[2]?.props.onChangeText("76");
-      percentages[3]?.props.onChangeText("38.125");
-      percentages[4]?.props.onChangeText("110");
+      percentages[4]?.props.onChangeText("38.125");
+      percentages[5]?.props.onChangeText("110");
     });
     act(() => {
       findFields(renderer, "Start local time")[0]?.props.onChangeText("21:30");
       const thresholds = findFields(renderer, "Threshold hours");
       thresholds[0]?.props.onChangeText("9");
       thresholds[1]?.props.onChangeText("42.5");
+      thresholds[2]?.props.onChangeText("180.25");
       renderer.root.findByProps({ accessibilityLabel: "Mon weekday" }).props.onPress();
       findFields(renderer, "Date (YYYY-MM-DD)")[0]?.props.onChangeText("2027-01-01");
     });
@@ -1596,6 +1607,13 @@ describe("ForemanPayRulesScreen", () => {
           condition: { thresholdMinutes: 2550 }
         },
         {
+          name: "Monthly",
+          type: "MONTHLY_OVERTIME",
+          enabled: true,
+          premiumPercent: 50,
+          condition: { thresholdMinutes: 10815 }
+        },
+        {
           name: "Weekend",
           type: "DAY_OF_WEEK",
           enabled: true,
@@ -1616,6 +1634,39 @@ describe("ForemanPayRulesScreen", () => {
         }
       ]
     });
+  });
+
+  it("keeps untouched monthly minutes through a save and rehydrates the returned version", async () => {
+    const monthly = {
+      id: 1, name: "Monthly", type: "MONTHLY_OVERTIME", enabled: false, premiumPercent: 50,
+      condition: { thresholdMinutes: 10801 }
+    } as const;
+    const returned = { ...monthly, id: 2, name: "Renamed monthly" };
+    mockedGetMyPayPolicy.mockResolvedValueOnce(policyFixture({ rules: [monthly] }));
+    mockedUpdateMyPayPolicy.mockResolvedValueOnce(policyFixture({ version: 8, rules: [returned] }));
+    const renderer = await renderScreen();
+    const selector = findSegmentedControl(renderer, "Rule 1 type");
+
+    expect(selector.props.options.map(({ label }: { label: string }) => label)).toEqual(
+      expect.arrayContaining(["Daily overtime", "Weekly overtime", "Monthly overtime"])
+    );
+    expect(selector.props.value).toBe("MONTHLY_OVERTIME");
+    expect(findFields(renderer, "Threshold hours")[0]?.props.value).toBe(String(10801 / 60));
+    act(() => editFirstRuleName(renderer, "Renamed monthly"));
+    await act(async () => {
+      findButton(renderer, "Save as new version").props.onPress();
+      await flushPromises();
+    });
+
+    expect(mockedUpdateMyPayPolicy).toHaveBeenCalledWith("foreman-token", expect.objectContaining({
+      rules: [{
+        name: "Renamed monthly", type: "MONTHLY_OVERTIME", enabled: false, premiumPercent: 50,
+        condition: { thresholdMinutes: 10801 }
+      }]
+    }));
+    expect(findSegmentedControl(renderer, "Rule 1 type").props.value).toBe("MONTHLY_OVERTIME");
+    expect(findFields(renderer, "Threshold hours")[0]?.props.value).toBe(String(10801 / 60));
+    expect(renderedOutput(renderer)).toContain("Version 8");
   });
 
   it("clears only a corrected field error and preserves an unrelated validation error", async () => {

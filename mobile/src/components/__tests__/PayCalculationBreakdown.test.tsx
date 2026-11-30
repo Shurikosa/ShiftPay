@@ -130,6 +130,20 @@ describe("PayCalculationBreakdown", () => {
     expect(output(view)).toContain("No premium rules applied");
   });
 
+  it("displays a monthly overtime snapshot and the backend audit amounts", () => {
+    const view = renderCalculation(calculationFixture({
+      totalAmount: 191.234,
+      segments: [completeSegment({
+        appliedRules: [{ id: 3010, name: "Company month premium", type: "MONTHLY_OVERTIME", premiumPercent: 50 }],
+        totalAmount: 191.234
+      })]
+    }));
+
+    expect(output(view)).toContain("Company month premium");
+    expect(output(view)).toContain("MONTHLY OVERTIME");
+    expect(output(view)).toContain(formatAuditDecimal(191.234));
+  });
+
   it("treats UNAVAILABLE segment rules as unknown rather than no applied rules", () => {
     const view = renderCalculation(
       calculationFixture({

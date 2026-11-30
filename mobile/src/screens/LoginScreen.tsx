@@ -11,7 +11,7 @@ import {
   type KeyboardEvent,
   type ImageSourcePropType
 } from "react-native";
-import { getErrorMessage } from "../api/errors";
+import { ApiError, getErrorMessage } from "../api/errors";
 import { Button } from "../components/Button";
 import { Card } from "../components/Card";
 import { FormField } from "../components/FormField";
@@ -59,9 +59,11 @@ function getKeyboardBottomInset(event: KeyboardEvent): number {
 export function LoginScreen({ navigation, route }: LoginScreenProps) {
   const { signIn, error: authError, clearError } = useAuth();
   const [resetNotice, setResetNotice] = useState(route.params?.notice ?? null);
+  const verifiedEmail = route.params?.verifiedEmail;
+  const [emailVerified, setEmailVerified] = useState(verifiedEmail !== undefined);
   const { width: viewportWidth } = useWindowDimensions();
   const usableViewportWidth = getUsableViewportWidth(viewportWidth);
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(verifiedEmail ?? "");
   const [password, setPassword] = useState("");
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [errors, setErrors] = useState<LoginErrors>({});
@@ -94,6 +96,10 @@ export function LoginScreen({ navigation, route }: LoginScreenProps) {
     const timer = setTimeout(() => setResetNotice(null), 5000);
     return () => clearTimeout(timer);
   }, [navigation, resetNotice]);
+
+  useEffect(() => {
+    if (verifiedEmail !== undefined) navigation.setParams({ verifiedEmail: undefined });
+  }, [navigation, verifiedEmail]);
 
   useEffect(() => {
     if (Platform.OS !== "android") {
@@ -149,6 +155,7 @@ export function LoginScreen({ navigation, route }: LoginScreenProps) {
     submitInFlight.current = true;
     setSubmitting(true);
     setLocalError(null);
+    setEmailVerified(false);
 
     const credentials = {
       email: email.trim(),
@@ -161,7 +168,19 @@ export function LoginScreen({ navigation, route }: LoginScreenProps) {
         return signIn(credentials);
       })
       .catch((error) => {
-        setLocalError(getErrorMessage(error));
+        if (error instanceof ApiError && error.status === 403 && error.details?.code === "EMAIL_NOT_VERIFIED") {
+          setPassword("");
+          setPasswordVisible(false);
+          clearError();
+          if (navigation.isFocused()) {
+            Keyboard.dismiss();
+            navigation.navigate("VerifyRegistrationEmail", { email: credentials.email });
+          } else {
+            setLocalError(getErrorMessage(error));
+          }
+        } else {
+          setLocalError(getErrorMessage(error));
+        }
       })
       .finally(() => {
         submitInFlight.current = false;
@@ -219,6 +238,9 @@ export function LoginScreen({ navigation, route }: LoginScreenProps) {
             {resetNotice ? (
               <StateMessage title="Password updated" message={resetNotice} tone="success" />
             ) : null}
+            {emailVerified ? (
+              <StateMessage title="Email verified" message="Log in to continue." tone="success" />
+            ) : null}
             {errorMessage ? (
               <StateMessage
                 message={errorMessage}
@@ -229,12 +251,16 @@ export function LoginScreen({ navigation, route }: LoginScreenProps) {
 
             <FormField
               autoComplete="email"
+              editable={!submitting}
               error={errors.email}
               inputMode="email"
               keyboardType="email-address"
               label="Email"
               leadingIcon="email"
-              onChangeText={setEmail}
+              onChangeText={(value) => {
+                setEmail(value);
+                setEmailVerified(false);
+              }}
               placeholder="worker@example.com"
               returnKeyType="next"
               textContentType="emailAddress"
@@ -242,6 +268,7 @@ export function LoginScreen({ navigation, route }: LoginScreenProps) {
             />
             <FormField
               autoComplete="current-password"
+              editable={!submitting}
               error={errors.password}
               label="Password"
               leadingIcon="password"

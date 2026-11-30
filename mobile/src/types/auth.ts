@@ -32,6 +32,19 @@ export interface LoginRequest {
   password: string;
 }
 
+export interface ConfirmRegistrationEmailRequest {
+  email: string;
+  code: string;
+}
+
+export interface ResendRegistrationEmailRequest {
+  email: string;
+}
+
+export interface ResendRegistrationEmailResponse {
+  message: string;
+}
+
 export interface LoginResponse {
   accessToken: string;
   tokenType: "Bearer";

@@ -16,6 +16,7 @@ export type PayPolicyRuleType =
   | "TIME_OF_DAY"
   | "DAILY_OVERTIME"
   | "WEEKLY_OVERTIME"
+  | "MONTHLY_OVERTIME"
   | "DAY_OF_WEEK"
   | "HOLIDAY";
 
@@ -71,6 +72,11 @@ export type WeeklyOvertimePayPolicyRule = PayPolicyRuleBase<
   OvertimeCondition
 >;
 
+export type MonthlyOvertimePayPolicyRule = PayPolicyRuleBase<
+  "MONTHLY_OVERTIME",
+  OvertimeCondition
+>;
+
 export type DayOfWeekPayPolicyRule = PayPolicyRuleBase<
   "DAY_OF_WEEK",
   DayOfWeekCondition
@@ -82,6 +88,7 @@ export type PayPolicyRule =
   | TimeOfDayPayPolicyRule
   | DailyOvertimePayPolicyRule
   | WeeklyOvertimePayPolicyRule
+  | MonthlyOvertimePayPolicyRule
   | DayOfWeekPayPolicyRule
   | HolidayPayPolicyRule;
 
@@ -108,6 +115,11 @@ export type UpdateWeeklyOvertimePayPolicyRule = UpdatePayPolicyRuleBase<
   OvertimeCondition
 >;
 
+export type UpdateMonthlyOvertimePayPolicyRule = UpdatePayPolicyRuleBase<
+  "MONTHLY_OVERTIME",
+  OvertimeCondition
+>;
+
 export type UpdateDayOfWeekPayPolicyRule = UpdatePayPolicyRuleBase<
   "DAY_OF_WEEK",
   DayOfWeekCondition
@@ -122,6 +134,7 @@ export type UpdatePayPolicyRule =
   | UpdateTimeOfDayPayPolicyRule
   | UpdateDailyOvertimePayPolicyRule
   | UpdateWeeklyOvertimePayPolicyRule
+  | UpdateMonthlyOvertimePayPolicyRule
   | UpdateDayOfWeekPayPolicyRule
   | UpdateHolidayPayPolicyRule;
 

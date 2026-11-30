@@ -1,12 +1,15 @@
 import type {
   ConfirmPasswordResetRequest,
   ConfirmMyEmailChangeRequest,
+  ConfirmRegistrationEmailRequest,
   LoginRequest,
   LoginResponse,
   PendingEmailChange,
   PasswordResetRequestResponse,
   RegisterRequest,
   RequestPasswordResetRequest,
+  ResendRegistrationEmailRequest,
+  ResendRegistrationEmailResponse,
   StartMyEmailChangeRequest,
   UpdateMyNameRequest,
   UpdateMyPasswordRequest,
@@ -17,7 +20,8 @@ import { apiRequest } from "./client";
 export function registerUser(payload: RegisterRequest): Promise<User> {
   return apiRequest<User>("/api/v1/auth/register", {
     method: "POST",
-    body: payload
+    body: payload,
+    expectedStatus: 201
   });
 }
 
@@ -25,6 +29,24 @@ export function loginUser(payload: LoginRequest): Promise<LoginResponse> {
   return apiRequest<LoginResponse>("/api/v1/auth/login", {
     method: "POST",
     body: payload
+  });
+}
+
+export function confirmRegistrationEmail(payload: ConfirmRegistrationEmailRequest): Promise<void> {
+  return apiRequest<void>("/api/v1/auth/email-verification/confirm", {
+    method: "POST",
+    body: payload,
+    expectedStatus: 204
+  });
+}
+
+export function resendRegistrationEmail(
+  payload: ResendRegistrationEmailRequest
+): Promise<ResendRegistrationEmailResponse> {
+  return apiRequest<ResendRegistrationEmailResponse>("/api/v1/auth/email-verification/resend", {
+    method: "POST",
+    body: payload,
+    expectedStatus: 202
   });
 }
 

@@ -6,6 +6,7 @@ type RequestOptions = {
   method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   body?: unknown;
   token?: string | null;
+  expectedStatus?: number;
 };
 
 function buildUrl(path: string): string {
@@ -83,6 +84,10 @@ export async function apiRequest<TResponse>(
       undefined,
       retryAfterSeconds
     );
+  }
+
+  if (options.expectedStatus !== undefined && response.status !== options.expectedStatus) {
+    throw new ApiError("Unexpected response from the server. Please try again.", response.status);
   }
 
   return data as TResponse;

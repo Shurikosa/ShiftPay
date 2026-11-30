@@ -11,6 +11,7 @@ import {
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { AppIcon, type AppIconName } from "../components/AppIcon";
 import { useAuth } from "../context/AuthContext";
+import { PublicAuthRequestsProvider } from "../context/PublicAuthRequests";
 import { ForemanManagedShiftsProvider } from "../context/ForemanManagedShiftsContext";
 import { WorkerShiftHistoryProvider } from "../context/WorkerShiftHistoryContext";
 import { WorkerShiftHistoryPagesProvider } from "../context/WorkerShiftHistoryPagesContext";
@@ -33,6 +34,7 @@ import { RegisterScreen } from "../screens/RegisterScreen";
 import { RestoreSessionScreen } from "../screens/RestoreSessionScreen";
 import { ShiftSummaryScreen } from "../screens/ShiftSummaryScreen";
 import { UnsupportedRoleScreen } from "../screens/UnsupportedRoleScreen";
+import { VerifyRegistrationEmailScreen } from "../screens/VerifyRegistrationEmailScreen";
 import { WorkerDashboardScreen } from "../screens/WorkerDashboardScreen";
 import { WorkerPayrollScreen } from "../screens/WorkerPayrollScreen";
 import { WorkerShiftDetailsScreen } from "../screens/WorkerShiftDetailsScreen";
@@ -58,11 +60,14 @@ const ForemanGateStack = createNativeStackNavigator<ForemanGateStackParamList>()
 
 function AuthNavigator() {
   return (
-    <AuthStack.Navigator screenOptions={{ headerShown: false }}>
-      <AuthStack.Screen component={LoginScreen} name="Login" />
-      <AuthStack.Screen component={ForgotPasswordScreen} name="ForgotPassword" />
-      <AuthStack.Screen component={RegisterScreen} name="Register" />
-    </AuthStack.Navigator>
+    <PublicAuthRequestsProvider>
+      <AuthStack.Navigator screenOptions={{ headerShown: false }}>
+        <AuthStack.Screen component={LoginScreen} name="Login" />
+        <AuthStack.Screen component={ForgotPasswordScreen} name="ForgotPassword" />
+        <AuthStack.Screen component={RegisterScreen} name="Register" />
+        <AuthStack.Screen component={VerifyRegistrationEmailScreen} name="VerifyRegistrationEmail" />
+      </AuthStack.Navigator>
+    </PublicAuthRequestsProvider>
   );
 }
 

@@ -21,9 +21,25 @@ const RULE_TYPE_OPTIONS: readonly SegmentedControlOption<PayPolicyRuleType>[] = 
   { value: "TIME_OF_DAY", label: "Time of day" },
   { value: "DAILY_OVERTIME", label: "Daily overtime" },
   { value: "WEEKLY_OVERTIME", label: "Weekly overtime" },
+  { value: "MONTHLY_OVERTIME", label: "Monthly overtime" },
   { value: "DAY_OF_WEEK", label: "Day of week" },
   { value: "HOLIDAY", label: "Holiday" }
 ];
+
+const OVERTIME_FIELDS = {
+  DAILY_OVERTIME: {
+    example: "8",
+    description: "Applies after this many payable hours in one company-timezone day."
+  },
+  WEEKLY_OVERTIME: {
+    example: "40",
+    description: "Applies after this many payable hours since the selected company-timezone week start."
+  },
+  MONTHLY_OVERTIME: {
+    example: "180",
+    description: "Applies after this many payable hours in a calendar month in the company timezone. The counter resets on the first day of each month."
+  }
+} as const;
 
 const WEEKDAY_LABELS: Record<PayPolicyWeekday, string> = {
   MONDAY: "Mon",
@@ -131,7 +147,9 @@ export function PayPolicyRuleEditor({
           </View>
         );
       case "DAILY_OVERTIME":
-      case "WEEKLY_OVERTIME": {
+      case "WEEKLY_OVERTIME":
+      case "MONTHLY_OVERTIME": {
+        const { example, description } = OVERTIME_FIELDS[rule.type];
         return (
           <View style={styles.conditionFields}>
             <FormField
@@ -151,13 +169,11 @@ export function PayPolicyRuleEditor({
                   }
                 });
               }}
-              placeholder={rule.type === "DAILY_OVERTIME" ? "8" : "40"}
+              placeholder={example}
               value={rule.condition.thresholdHours}
             />
             <Text allowFontScaling style={styles.helpText}>
-              {rule.type === "DAILY_OVERTIME"
-                ? "Applies after this many payable hours in one company-timezone day."
-                : "Applies after this many payable hours since the selected company-timezone week start."}
+              {description}
             </Text>
           </View>
         );
