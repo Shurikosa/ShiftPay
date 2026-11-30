@@ -4,6 +4,7 @@ import type {
   PayCalculation,
   UnavailablePaySegment
 } from "../../types/payCalculation";
+import { formatAuditDecimal } from "../../utils/format";
 import { PayCalculationBreakdown } from "../PayCalculationBreakdown";
 
 function completeSegment(
@@ -115,7 +116,7 @@ describe("PayCalculationBreakdown", () => {
     expect(rendered).toContain("21600 sec");
     expect(rendered).toContain("Night premium");
     expect(rendered).toContain("TIME OF DAY");
-    expect(rendered).toContain("37.5%");
+    expect(rendered).toContain(`${formatAuditDecimal(37.5)}%`);
     expect(rendered).toContain("ADD");
   });
 
@@ -127,6 +128,20 @@ describe("PayCalculationBreakdown", () => {
     );
 
     expect(output(view)).toContain("No premium rules applied");
+  });
+
+  it("displays a monthly overtime snapshot and the backend audit amounts", () => {
+    const view = renderCalculation(calculationFixture({
+      totalAmount: 191.234,
+      segments: [completeSegment({
+        appliedRules: [{ id: 3010, name: "Company month premium", type: "MONTHLY_OVERTIME", premiumPercent: 50 }],
+        totalAmount: 191.234
+      })]
+    }));
+
+    expect(output(view)).toContain("Company month premium");
+    expect(output(view)).toContain("MONTHLY OVERTIME");
+    expect(output(view)).toContain(formatAuditDecimal(191.234));
   });
 
   it("treats UNAVAILABLE segment rules as unknown rather than no applied rules", () => {
@@ -156,6 +171,6 @@ describe("PayCalculationBreakdown", () => {
 
     expect(rendered).toContain("Breakdown details unavailable");
     expect(rendered).toContain("17 sec");
-    expect(rendered).toContain("0.12345678");
+    expect(rendered).toContain(formatAuditDecimal(0.12345678));
   });
 });

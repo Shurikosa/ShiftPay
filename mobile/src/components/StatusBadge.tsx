@@ -1,48 +1,121 @@
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View, type ViewProps } from "react-native";
 import type { StatusTone } from "../utils/status";
-import { colors, radii, spacing, typography } from "../utils/theme";
+import { theme } from "../utils/theme";
 
-type StatusBadgeProps = {
+export type StatusBadgeProps = Pick<
+  ViewProps,
+  "accessibilityHint" | "accessibilityLabel" | "nativeID" | "testID"
+> & {
   label: string;
   tone?: StatusTone;
 };
+
+function normalizeAccessiblePart(value: string): string {
+  return value
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/[\p{P}]+/gu, " ")
+    .replace(/\s+/gu, " ")
+    .trim();
+}
+
+function containsEquivalentPart(context: string, label: string): boolean {
+  const normalizedLabel = normalizeAccessiblePart(label);
+  if (!normalizedLabel) {
+    return false;
+  }
+
+  return [context, ...context.split(/[.!?…;:]+/u)].some(
+    (part) => {
+      const normalizedPart = normalizeAccessiblePart(part);
+      return normalizedPart.length > 0 && normalizedPart === normalizedLabel;
+    }
+  );
+}
+
+function getAccessibleName(label: string, context?: unknown): string {
+  const normalizedContext =
+    typeof context === "string" ? context.trim() : undefined;
+
+  if (!normalizedContext || containsEquivalentPart(normalizedContext, label)) {
+    return normalizedContext || label;
+  }
+
+  const separator = /\p{P}$/u.test(normalizedContext) ? " " : ": ";
+  return `${normalizedContext}${separator}${label}`;
+}
 
 const toneColors: Record<
   StatusTone,
   { backgroundColor: string; borderColor: string; color: string }
 > = {
   neutral: {
-    backgroundColor: colors.surface,
-    borderColor: colors.border,
-    color: colors.textSecondary
+    backgroundColor: theme.colors.surface.subtle,
+    borderColor: theme.colors.border,
+    color: theme.colors.ink.secondary
   },
-  primary: {
-    backgroundColor: colors.primarySoft,
-    borderColor: colors.primary,
-    color: colors.primary
+  info: {
+    backgroundColor: theme.colors.info.bg,
+    borderColor: theme.colors.info.fg,
+    color: theme.colors.info.fg
   },
   success: {
-    backgroundColor: colors.successSoft,
-    borderColor: colors.success,
-    color: colors.success
+    backgroundColor: theme.colors.success.bg,
+    borderColor: theme.colors.success.fg,
+    color: theme.colors.success.fg
   },
   warning: {
-    backgroundColor: colors.warningSoft,
-    borderColor: colors.warning,
-    color: colors.warning
+    backgroundColor: theme.colors.warning.bg,
+    borderColor: theme.colors.warning.fg,
+    color: theme.colors.warning.fg
   },
-  error: {
-    backgroundColor: colors.errorSoft,
-    borderColor: colors.error,
-    color: colors.error
+  danger: {
+    backgroundColor: theme.colors.danger.bg,
+    borderColor: theme.colors.danger.fg,
+    color: theme.colors.danger.fg
   }
 };
 
-export function StatusBadge({ label, tone = "neutral" }: StatusBadgeProps) {
-  const palette = toneColors[tone];
+function resolveTone(value: unknown): StatusTone {
+  switch (value) {
+    case "info":
+    case "success":
+    case "warning":
+    case "danger":
+    case "neutral":
+      return value;
+    default:
+      return "neutral";
+  }
+}
+
+export function StatusBadge({
+  label,
+  tone = "neutral",
+  accessibilityHint,
+  accessibilityLabel,
+  nativeID,
+  testID
+}: StatusBadgeProps) {
+  if (typeof label !== "string" || label.trim().length === 0) {
+    return null;
+  }
+
+  const visibleLabel = label.trim();
+  const palette = toneColors[resolveTone(tone)];
 
   return (
     <View
+      accessible
+      accessibilityElementsHidden={false}
+      accessibilityHint={
+        typeof accessibilityHint === "string" ? accessibilityHint : undefined
+      }
+      accessibilityLabel={getAccessibleName(visibleLabel, accessibilityLabel)}
+      accessibilityRole="text"
+      aria-hidden={false}
+      importantForAccessibility="yes"
+      nativeID={typeof nativeID === "string" ? nativeID : undefined}
       style={[
         styles.badge,
         {
@@ -50,8 +123,11 @@ export function StatusBadge({ label, tone = "neutral" }: StatusBadgeProps) {
           borderColor: palette.borderColor
         }
       ]}
+      testID={typeof testID === "string" ? testID : undefined}
     >
-      <Text style={[styles.label, { color: palette.color }]}>{label}</Text>
+      <Text allowFontScaling style={[styles.label, { color: palette.color }]}>
+        {visibleLabel}
+      </Text>
     </View>
   );
 }
@@ -59,13 +135,15 @@ export function StatusBadge({ label, tone = "neutral" }: StatusBadgeProps) {
 const styles = StyleSheet.create({
   badge: {
     alignSelf: "flex-start",
-    borderRadius: radii.control,
-    borderWidth: 1,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs
+    maxWidth: "100%",
+    flexShrink: 1,
+    borderRadius: theme.radius.sm,
+    borderWidth: theme.border.default,
+    paddingHorizontal: theme.space[2],
+    paddingVertical: theme.space[1]
   },
   label: {
-    ...typography.caption,
-    fontWeight: "700"
+    ...theme.typography.caption,
+    flexShrink: 1
   }
 });

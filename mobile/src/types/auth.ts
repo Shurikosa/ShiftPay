@@ -32,10 +32,38 @@ export interface LoginRequest {
   password: string;
 }
 
+export interface ConfirmRegistrationEmailRequest {
+  email: string;
+  code: string;
+}
+
+export interface ResendRegistrationEmailRequest {
+  email: string;
+}
+
+export interface ResendRegistrationEmailResponse {
+  message: string;
+}
+
 export interface LoginResponse {
   accessToken: string;
   tokenType: "Bearer";
   user: User;
+}
+
+export interface RequestPasswordResetRequest {
+  email: string;
+}
+
+export interface PasswordResetRequestResponse {
+  requestId: string;
+  message: string;
+}
+
+export interface ConfirmPasswordResetRequest {
+  requestId: string;
+  code: string;
+  newPassword: string;
 }
 
 export interface ApiErrorResponse {
@@ -45,8 +73,38 @@ export interface ApiErrorResponse {
   message: string;
   path?: string;
   code?: string;
+  attemptsRemaining?: number;
   actualDurationMinutes?: number;
   minimumDurationMinutes?: number;
+}
+
+export interface PendingEmailChange {
+  status: "PENDING";
+  newEmail: string;
+  expiresAt: string;
+  codeExpiresAt: string;
+  resendAvailableAt: string;
+  resendsRemaining: number;
+  attemptsRemaining: number;
+}
+
+export interface UpdateMyNameRequest {
+  firstName: string;
+  lastName: string;
+}
+
+export interface StartMyEmailChangeRequest {
+  currentPassword: string;
+  newEmail: string;
+}
+
+export interface ConfirmMyEmailChangeRequest {
+  code: string;
+}
+
+export interface UpdateMyPasswordRequest {
+  currentPassword: string;
+  newPassword: string;
 }
 
 export interface Session {
