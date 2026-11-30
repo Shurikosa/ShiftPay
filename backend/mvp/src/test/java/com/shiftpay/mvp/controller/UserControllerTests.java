@@ -128,6 +128,7 @@ class UserControllerTests {
 								}
 								"""))
 				.andExpect(status().isCreated());
+		TestDataCleaner.verifyRegisteredUser(jdbcTemplate, "worker@example.com");
 
 		MvcResult result = mockMvc.perform(post(LOGIN_URL)
 						.contentType(MediaType.APPLICATION_JSON)

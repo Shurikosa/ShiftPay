@@ -65,6 +65,8 @@ public class SecurityConfig {
 						.requestMatchers(HttpMethod.POST, "/api/v1/auth/login").permitAll()
 						.requestMatchers(HttpMethod.POST, "/api/v1/auth/password-reset/request").permitAll()
 						.requestMatchers(HttpMethod.POST, "/api/v1/auth/password-reset/confirm").permitAll()
+						.requestMatchers(HttpMethod.POST, "/api/v1/auth/email-verification/confirm").permitAll()
+						.requestMatchers(HttpMethod.POST, "/api/v1/auth/email-verification/resend").permitAll()
 						.requestMatchers(HttpMethod.PUT, "/api/v1/users/me")
 						.hasAnyRole("WORKER", "FOREMAN")
 						.requestMatchers("/api/v1/users/me/email-change/**")

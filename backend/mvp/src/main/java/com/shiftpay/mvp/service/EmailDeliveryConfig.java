@@ -22,4 +22,10 @@ public class EmailDeliveryConfig {
 	PasswordResetDelivery unavailablePasswordResetDelivery() {
 		return message -> false;
 	}
+
+	@Bean
+	@ConditionalOnProperty(name = "shiftpay.email.smtp.enabled", havingValue = "false", matchIfMissing = true)
+	RegistrationEmailDelivery unavailableRegistrationEmailDelivery() {
+		return message -> false;
+	}
 }

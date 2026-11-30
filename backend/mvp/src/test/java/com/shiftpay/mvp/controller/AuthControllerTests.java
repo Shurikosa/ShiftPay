@@ -190,7 +190,8 @@ class AuthControllerTests {
 				.andExpect(status().isConflict())
 				.andExpect(jsonPath("$.status").value(409))
 				.andExpect(jsonPath("$.error").value("Conflict"))
-				.andExpect(jsonPath("$.message").value("User with email already exists: worker@example.com"))
+			.andExpect(jsonPath("$.code").value("EMAIL_ALREADY_IN_USE"))
+			.andExpect(jsonPath("$.message").value("This email address is already registered. Please choose another."))
 				.andExpect(jsonPath("$.path").value(REGISTER_URL));
 	}
 
@@ -352,6 +353,7 @@ class AuthControllerTests {
 								}
 								"""))
 				.andExpect(status().isCreated());
+		TestDataCleaner.verifyRegisteredUser(jdbcTemplate, "worker@example.com");
 	}
 
 	/**

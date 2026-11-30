@@ -7,7 +7,11 @@ import com.shiftpay.mvp.dto.RequestPasswordResetRequest;
 import com.shiftpay.mvp.dto.RequestPasswordResetResponse;
 import com.shiftpay.mvp.dto.ConfirmPasswordResetRequest;
 import com.shiftpay.mvp.dto.UserResponse;
+import com.shiftpay.mvp.dto.ConfirmRegistrationEmailRequest;
+import com.shiftpay.mvp.dto.ResendRegistrationEmailRequest;
+import com.shiftpay.mvp.dto.ResendRegistrationEmailResponse;
 import com.shiftpay.mvp.service.AuthService;
+import com.shiftpay.mvp.service.RegistrationEmailVerificationService;
 import com.shiftpay.mvp.service.PasswordResetService;
 import com.shiftpay.mvp.service.PasswordResetClientIpResolver;
 import jakarta.servlet.http.HttpServletRequest;
@@ -34,6 +38,7 @@ public class AuthController {
 	private final AuthService authService;
 	private final PasswordResetService passwordResetService;
 	private final PasswordResetClientIpResolver clientIpResolver;
+	private final RegistrationEmailVerificationService emailVerificationService;
 
 	/**
 	 * Creates the controller with the authentication service.
@@ -41,10 +46,12 @@ public class AuthController {
 	 * @param authService service used for registration and login
 	 */
 	public AuthController(AuthService authService, PasswordResetService passwordResetService,
-			PasswordResetClientIpResolver clientIpResolver) {
+			PasswordResetClientIpResolver clientIpResolver,
+			RegistrationEmailVerificationService emailVerificationService) {
 		this.authService = authService;
 		this.passwordResetService = passwordResetService;
 		this.clientIpResolver = clientIpResolver;
+		this.emailVerificationService = emailVerificationService;
 	}
 
 	/**
@@ -55,8 +62,8 @@ public class AuthController {
 	 */
 	@PostMapping("/register")
 	@ResponseStatus(HttpStatus.CREATED)
-	public UserResponse register(@Valid @RequestBody RegisterRequest request) {
-		return authService.register(request);
+	public UserResponse register(@Valid @RequestBody RegisterRequest request, HttpServletRequest httpRequest) {
+		return authService.register(request, clientIpResolver.resolve(httpRequest));
 	}
 
 	/**
@@ -68,6 +75,25 @@ public class AuthController {
 	@PostMapping("/login")
 	public LoginResponse login(@Valid @RequestBody LoginRequest request) {
 		return authService.login(request);
+	}
+
+	@PostMapping("/email-verification/confirm")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	public void confirmRegistrationEmail(@Valid @RequestBody ConfirmRegistrationEmailRequest request,
+			HttpServletRequest httpRequest) {
+		emailVerificationService.confirm(request.email(), request.code(), clientIpResolver.resolve(httpRequest));
+	}
+
+	@PostMapping("/email-verification/resend")
+	@ResponseStatus(HttpStatus.ACCEPTED)
+	public ResendRegistrationEmailResponse resendRegistrationEmail(@Valid @RequestBody ResendRegistrationEmailRequest request,
+			HttpServletRequest httpRequest) {
+		long began = System.nanoTime();
+		ResendRegistrationEmailResponse response = emailVerificationService.resend(request.email(),
+				clientIpResolver.resolve(httpRequest));
+		long remaining = 120_000_000L - (System.nanoTime() - began);
+		if (remaining > 0 && !Thread.currentThread().isInterrupted()) LockSupport.parkNanos(remaining);
+		return response;
 	}
 
 	@PostMapping("/password-reset/request")

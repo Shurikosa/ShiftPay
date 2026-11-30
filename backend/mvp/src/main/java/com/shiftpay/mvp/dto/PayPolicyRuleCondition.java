@@ -10,7 +10,7 @@ import java.util.List;
  *
  * @param startTime local start time for TIME_OF_DAY
  * @param endTime local end time for TIME_OF_DAY
- * @param thresholdMinutes overtime threshold for DAILY_OVERTIME and WEEKLY_OVERTIME
+ * @param thresholdMinutes overtime threshold for DAILY_OVERTIME, WEEKLY_OVERTIME, and MONTHLY_OVERTIME
  * @param weekdays weekday set for DAY_OF_WEEK
  * @param dates manual company holiday dates for HOLIDAY
  */

@@ -696,6 +696,29 @@ class PremiumCloseFlowAcceptanceTests {
 				  "condition":{"startTime":"22:00:00","endTime":"06:00:00"}}]}""".formatted(premiumPercent);
 	}
 
+	@Test
+	void monthlyOvertimeUsesClosedContextAndFrozenSnapshotForPayout() throws Exception {
+		String foreman = registerForeman("monthly.foreman@example.com");
+		String worker = registerWorker("monthly.worker@example.com");
+		putPolicy(foreman, overtimePolicy("MONTHLY_OVERTIME", 60, "50"));
+		ClosedShift previous = closeApprovedShift(foreman, worker,
+				Instant.parse("2026-07-05T08:00:00Z"), Instant.parse("2026-07-05T08:30:00Z"), "20.00");
+		ClosedShift current = closeApprovedShift(foreman, worker,
+				Instant.parse("2026-07-06T09:00:00Z"), Instant.parse("2026-07-06T10:30:00Z"), "20.00");
+		assertCalculationAudit(calculationFor(previous.attendanceId()), "10.00000000", "0.00000000", "10.00000000");
+		PayCalculation snapshot = calculationFor(current.attendanceId());
+		assertCalculationAudit(snapshot, "30.00000000", "10.00000000", "40.00000000");
+		assertThat(snapshot.getSegments()).hasSize(2);
+		assertThat(segmentStartingAt(snapshot, Instant.parse("2026-07-06T09:30:00Z"))
+				.getAppliedRulesSnapshot()).contains("MONTHLY_OVERTIME");
+		assertForemanBaseOnlySalary(foreman, current.shiftId(), "37.50");
+		putPolicy(foreman, emptyPolicy());
+		assertCalculationAudit(calculationFor(current.attendanceId()), "30.00000000", "10.00000000", "40.00000000");
+		previewPayout(worker, current.attendanceId()).andExpect(status().isOk())
+				.andExpect(jsonPath("$.exactCalculatedAmount").value(40.00))
+				.andExpect(jsonPath("$.totalPremiumAmount").value(10.00));
+	}
+
 	private String overtimePolicy(String type, int thresholdMinutes, String premiumPercent) {
 		return """
 				{"weekStartsOn":"MONDAY","stackingStrategy":"ADD","rules":[
@@ -751,6 +774,7 @@ class PremiumCloseFlowAcceptanceTests {
 		mockMvc.perform(post(REGISTER_URL).contentType(MediaType.APPLICATION_JSON).content("""
 				{"email":"%s","password":"password123","firstName":"Acceptance","lastName":"User","role":"%s"}
 				""".formatted(email, role))).andExpect(status().isCreated());
+		TestDataCleaner.verifyRegisteredUser(jdbcTemplate, email);
 		MvcResult login = mockMvc.perform(post(LOGIN_URL).contentType(MediaType.APPLICATION_JSON)
 				.content("{\"email\":\"" + email + "\",\"password\":\"password123\"}"))
 				.andExpect(status().isOk()).andReturn();

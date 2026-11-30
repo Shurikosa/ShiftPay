@@ -8,12 +8,14 @@ import com.shiftpay.mvp.entity.Role;
 import com.shiftpay.mvp.entity.User;
 import com.shiftpay.mvp.exception.BadRequestException;
 import com.shiftpay.mvp.exception.DuplicateEmailException;
+import com.shiftpay.mvp.exception.ApiErrorException;
 import com.shiftpay.mvp.exception.InvalidCredentialsException;
 import com.shiftpay.mvp.repository.UserRepository;
 import com.shiftpay.mvp.security.JwtService;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.http.HttpStatus;
 
 /**
  * Business service for registration and login.
@@ -28,6 +30,8 @@ public class AuthService {
 	private final PasswordEncoder passwordEncoder;
 	private final JwtService jwtService;
 	private final EmailIdentityLockService emailIdentityLockService;
+	private final RegistrationRateLimitService registrationRateLimitService;
+	private final RegistrationEmailVerificationService emailVerificationService;
 
 	/**
 	 * Creates the service with persistence, password hashing, and JWT dependencies.
@@ -40,12 +44,16 @@ public class AuthService {
 			UserRepository userRepository,
 			PasswordEncoder passwordEncoder,
 			JwtService jwtService,
-			EmailIdentityLockService emailIdentityLockService
+			EmailIdentityLockService emailIdentityLockService,
+			RegistrationRateLimitService registrationRateLimitService,
+			RegistrationEmailVerificationService emailVerificationService
 	) {
 		this.userRepository = userRepository;
 		this.passwordEncoder = passwordEncoder;
 		this.jwtService = jwtService;
 		this.emailIdentityLockService = emailIdentityLockService;
+		this.registrationRateLimitService = registrationRateLimitService;
+		this.emailVerificationService = emailVerificationService;
 	}
 
 	/**
@@ -58,23 +66,28 @@ public class AuthService {
 	 * @return public user response for the created account
 	 */
 	@Transactional
-	public UserResponse register(RegisterRequest request) {
+	public UserResponse register(RegisterRequest request, String clientIp) {
 		validatePublicRegistrationRole(request.role());
+		registrationRateLimitService.recordAttempt(clientIp);
 
 		String normalizedEmail = EmailNormalizer.normalize(request.email());
 		emailIdentityLockService.acquire(normalizedEmail);
 		if (userRepository.existsByEmail(normalizedEmail)) {
-			throw new DuplicateEmailException(normalizedEmail);
+			throw new ApiErrorException(HttpStatus.CONFLICT, "EMAIL_ALREADY_IN_USE",
+					"This email address is already registered. Please choose another.");
 		}
 
 		User user = new User();
 		user.setEmail(normalizedEmail);
+		user.setEmailVerifiedAt(null);
 		user.setPasswordHash(passwordEncoder.encode(request.password()));
 		user.setFirstName(request.firstName().trim());
 		user.setLastName(request.lastName().trim());
 		user.setRole(request.role());
 
-		return UserResponse.from(userRepository.save(user));
+		userRepository.saveAndFlush(user);
+		emailVerificationService.issueInitial(user, clientIp);
+		return UserResponse.from(user);
 	}
 
 	/**
@@ -91,6 +104,10 @@ public class AuthService {
 
 		if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
 			throw new InvalidCredentialsException();
+		}
+		if (user.getEmailVerifiedAt() == null) {
+			throw new ApiErrorException(HttpStatus.FORBIDDEN, "EMAIL_NOT_VERIFIED",
+					"Email address is not verified");
 		}
 
 		return new LoginResponse(jwtService.generateAccessToken(user), "Bearer", UserResponse.from(user));

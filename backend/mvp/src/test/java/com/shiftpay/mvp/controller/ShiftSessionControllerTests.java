@@ -1983,6 +1983,7 @@ class ShiftSessionControllerTests {
 								}
 								""".formatted(email, firstName, lastName, role)))
 				.andExpect(status().isCreated());
+		TestDataCleaner.verifyRegisteredUser(jdbcTemplate, email);
 
 		return login(email);
 	}

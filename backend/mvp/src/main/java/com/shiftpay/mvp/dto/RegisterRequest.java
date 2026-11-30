@@ -38,4 +38,7 @@ public record RegisterRequest(
 		@NotNull
 		Role role
 ) {
+	public RegisterRequest {
+		if (email != null) email = email.trim();
+	}
 }

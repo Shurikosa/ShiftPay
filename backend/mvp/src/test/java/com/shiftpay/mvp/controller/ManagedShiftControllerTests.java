@@ -249,6 +249,7 @@ class ManagedShiftControllerTests {
 								}
 								""".formatted(email, role)))
 				.andExpect(status().isCreated());
+		TestDataCleaner.verifyRegisteredUser(jdbcTemplate, email);
 
 		String accessToken = login(email);
 		if ("FOREMAN".equals(role)) {

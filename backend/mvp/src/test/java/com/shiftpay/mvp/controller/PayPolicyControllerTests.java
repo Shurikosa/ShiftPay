@@ -354,6 +354,24 @@ class PayPolicyControllerTests {
 				.andExpect(jsonPath("$.code").value("PAY_POLICY_REQUIRED"));
 	}
 
+	@Test
+	void monthlyOvertimeThresholdRoundTripsAndRejectsNonPositiveValues() throws Exception {
+		String foremanToken = registerAndLogin("monthly.policy@example.com", "FOREMAN");
+		String policy = """
+				{"weekStartsOn":"MONDAY","stackingStrategy":"ADD","rules":[
+				{"name":"Monthly","type":"MONTHLY_OVERTIME","enabled":true,
+				"premiumPercent":50,"condition":{"thresholdMinutes":10800}}]}
+				""";
+		putPayPolicy(foremanToken, policy).andExpect(status().isOk())
+				.andExpect(jsonPath("$.rules[0].type").value("MONTHLY_OVERTIME"))
+				.andExpect(jsonPath("$.rules[0].condition.thresholdMinutes").value(10800));
+		getPayPolicy(foremanToken).andExpect(status().isOk())
+				.andExpect(jsonPath("$.rules[0].condition.thresholdMinutes").value(10800));
+		putPayPolicy(foremanToken, policy.replace("10800", "0"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.message").value(containsString("thresholdMinutes")));
+	}
+
 	private ResultActions getPayPolicy(String accessToken) throws Exception {
 		return mockMvc.perform(get(PAY_POLICY_URL)
 				.header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken));
@@ -390,6 +408,7 @@ class PayPolicyControllerTests {
 								}
 								""".formatted(email, role)))
 				.andExpect(status().isCreated());
+		TestDataCleaner.verifyRegisteredUser(jdbcTemplate, email);
 		return login(email);
 	}
 

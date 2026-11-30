@@ -121,7 +121,7 @@ class MvpApplicationTests {
 		assertThat(countRows("password_reset_requests")).isNotNegative();
 		assertThat(countRows("password_reset_events")).isNotNegative();
 		assertThat(countColumn("password_reset_requests", "delivery_accepted")).isEqualTo(1);
-		assertThat(latestFlywayVersion()).isEqualTo("16");
+		assertThat(latestFlywayVersion()).isEqualTo("18");
 	}
 
 	/**
