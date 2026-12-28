@@ -39,17 +39,28 @@ docker compose -f backend/docker-compose.yml down
 From `backend/mvp`:
 
 ```bash
-JAVA_HOME=/path/to/jdk-21 ./mvnw spring-boot:run
+JAVA_HOME=/path/to/jdk-21 SPRING_PROFILES_ACTIVE=local ./mvnw spring-boot:run
 ```
 
 The default application config connects to the local Docker PostgreSQL database.
 Flyway runs migrations automatically, and Hibernate validates the schema.
 
-For local development, set a non-default JWT secret when needed:
+The explicit `local` profile is a development profile and permits the bundled
+development-only JWT, history cursor, and password-reset digest secrets. The
+validator permits these defaults only when at least one profile is active and
+every active profile is one of `dev`, `development`, `local`, or `test`. Do not
+use a development profile for a deployed environment.
 
-```bash
-JWT_SECRET=replace-with-a-long-local-secret JAVA_HOME=/path/to/jdk-21 ./mvnw spring-boot:run
-```
+Startup with no active profile or with any non-development profile fails fast
+if any of the following secrets is missing, blank, or set to its bundled
+development value. Configure strong, independent values for deployments.
+
+- `JWT_SECRET` (`security.jwt.secret`) — signs and verifies access tokens.
+- `SHIFTPAY_CURSOR_SECRET` (`shiftpay.cursor.secret`) — signs and verifies
+  history pagination cursors.
+- `SHIFTPAY_PASSWORD_RESET_DIGEST_SECRET` (`shiftpay.password-reset.digest-secret`)
+  — keys digests for password recovery, registration email verification, and
+  related rate limiting.
 
 Health check:
 
@@ -99,7 +110,7 @@ with H2 in PostgreSQL compatibility mode and Flyway migrations enabled.
 Start PostgreSQL, then from `backend/mvp` run:
 
 ```bash
-JAVA_HOME=/path/to/jdk-21 ./mvnw spring-boot:run
+JAVA_HOME=/path/to/jdk-21 SPRING_PROFILES_ACTIVE=local ./mvnw spring-boot:run
 ```
 
 Startup confirms Flyway migration and Hibernate schema validation against the

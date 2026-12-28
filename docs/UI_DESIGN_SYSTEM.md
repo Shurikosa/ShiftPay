@@ -553,8 +553,10 @@ screen. They must not fabricate values or imply unsupported navigation.
   generation sequencing, required freshness gate, background refresh,
   queued-load ownership, save feedback, field errors, and stale callback
   suppression.
-- Preserve exact percentage/threshold validation, all five rule types, manual
-  holidays, weekday choices, and the worker-default-only single-rule preview.
+- Preserve exact percentage/threshold validation and all six rule types
+  (`TIME_OF_DAY`, `DAILY_OVERTIME`, `WEEKLY_OVERTIME`, `MONTHLY_OVERTIME`,
+  `DAY_OF_WEEK`, and `HOLIDAY`), including manual holidays, weekday choices,
+  and the worker-default-only single-rule preview.
   No production pay, applicability, stacking, overtime, salary, or payout math
   is allowed in presentation code.
 

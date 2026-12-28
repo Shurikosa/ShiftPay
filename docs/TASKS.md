@@ -784,9 +784,11 @@ reopen or cancel any previously completed and accepted screen migration.
   preserve the coherent-pair/focus/freshness/queued-load/stale-callback
   coordinator and immutable-version behavior; do not approve the screen yet
 - [x] Pay Rules editor implementation (`PayPolicyRuleEditor.tsx` within `ForemanPayRules`) — add
-  structured rule cards and reference-like action hierarchy; preserve all five
-  rule types, exact validation/conversion, manual holidays, weekdays, and the
-  worker-default-only illustration.
+  structured rule cards and reference-like action hierarchy; preserve all six
+  rule types (`TIME_OF_DAY`, `DAILY_OVERTIME`, `WEEKLY_OVERTIME`,
+  `MONTHLY_OVERTIME`, `DAY_OF_WEEK`, and `HOLIDAY`), exact
+  validation/conversion, manual holidays, weekdays, and the worker-default-only
+  illustration.
 - [ ] Complete the Pay Rules screen acceptance gate and obtain one explicit
   user visual approval after integration.
 
