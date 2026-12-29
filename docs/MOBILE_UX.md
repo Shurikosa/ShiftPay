@@ -2,13 +2,10 @@
 
 This document defines the practical UX plan for the ShiftPay mobile MVP.
 
-It defines role flows, screen behavior, and real data states. The canonical
-visual and component contract is `docs/UI_DESIGN_SYSTEM.md`, while
-`docs/DesignExample.png` is the approved visual-language and composition
-reference for the complete mobile MVP. It remains non-normative for APIs,
-routes, data, and business behavior. `docs/TASKS.md` remains the ordered
-backlog. Together, these documents give the mobile agent enough detail to
-redesign every current screen without inventing product behavior.
+This is the canonical mobile description of roles, routes, actions, states,
+validation, business constraints and accessibility. See [UI_DESIGN_SYSTEM.md](UI_DESIGN_SYSTEM.md)
+for visual direction, components and composition, [SPEC.md](SPEC.md) for product
+requirements, [API.md](API.md) for data and [TASKS.md](TASKS.md) for sequencing.
 
 ## 1. Mobile UX Goal
 
@@ -27,8 +24,7 @@ The app should prioritize:
 - simple forms with obvious success and error states
 
 The MVP should feel like a practical workforce tool, not a marketing site.
-Its product UI should nevertheless be visually deliberate and recognizably
-reference-driven on every screen, not only on Login or dashboards.
+Use the approved screen hierarchy to make current tasks and results easy to scan.
 
 ## 2. Target Users
 
@@ -83,29 +79,15 @@ the Vaadin admin dashboard.
 
 - Use a mobile-first layout.
 - Use large touch targets and readable text.
-- Use a light cool canvas, dark slate typography, teal/emerald accents, rounded
-  elevated or bordered surfaces, subtle depth, and clear separation between
-  layers.
-- Establish an explicit hierarchy for screen title, section title, card title,
-  primary value, metadata, and supporting text.
-- Use layered cards, consistent section headers, action tiles for real
-  dashboard destinations, compact icon-supported metadata, semantic status
-  chips, and distinct primary/secondary/tertiary actions.
-- Keep forms simple and predictable, but group related fields and settings in
-  explained surfaces rather than one long undifferentiated stack.
+- Follow the visual hierarchy and component contracts in `UI_DESIGN_SYSTEM.md`.
+- Group related fields and settings. Keep actions and their consequences clear.
 - Make shift status visible wherever a shift appears.
 - Show loading, empty, error, and success states for network workflows.
 - Use whitespace intentionally without creating large accidental empty zones.
-- Use one consistent semantic icon system. Do not use Unicode emoji as
-  production icons; decorative icons are accessibility-hidden, and icon-only
-  actions have accessible labels and minimum touch targets. Icons never replace
-  essential visible text or authorize an absent action.
-- Use a separately approved construction hero only on Login under its asset contract;
-  the shared branded auth/onboarding shell may use restrained visual branding
-  without inventing marketing or product behavior.
-- A screen migration is rejected if it only changes colors, fonts, spacing, or
-  radii while retaining the old composition and hierarchy without a documented
-  screen-specific reason.
+- Hide decorative icons from accessibility services. Keep essential text
+  visible and give every icon-only action an accessible name.
+- Keep the Login hero decorative and follow its separate approval gate in
+  `UI_DESIGN_SYSTEM.md` §8.
 - Do not put business logic in UI components.
 - Render returned monetary amounts with the applicable backend currencyLabel as plain text, for example `20.00 EUR` or `20.00 грн`. Do not assume ISO codes, apply exchange rates, or replace historical labels with the current company label.
 - Format numeric text and date language with the device locale. Use the returned
@@ -145,10 +127,10 @@ added later.
 ### Worker Flow
 
 - without a company, the role gate renders route/screen `JoinCompany`
-- worker stack route `WorkerDashboard`
+- worker tab route `WorkerDashboard`
 - worker stack route `JoinShift`
-- worker stack route `MyShiftHistory`
-- worker stack route `WorkerPayroll`
+- worker tab route `MyShiftHistory`
+- worker tab route `WorkerPayroll`
 - worker stack route `WorkerShiftDetails`
 - worker Settings screen, available from a separate visible `Settings` button
 
@@ -169,11 +151,11 @@ Worker payroll navigation is centered on backend-owned payroll data from
 ### Foreman Flow
 
 - without a company, the role gate renders route/screen `CreateCompany`
-- foreman stack route `ForemanDashboard`
+- foreman tab route `ForemanDashboard`
 - foreman stack route `CreateShift`
 - foreman stack route `ForemanShiftDetails`
 - foreman stack route `ShiftSummary`
-- foreman stack route `ForemanPayrollRequests`
+- foreman tab route `ForemanPayrollRequests`
 - foreman stack route `ForemanCompanySettings`, with `ForemanPayRules` nested
   from Company Settings
 - foreman full managed-shifts view and own Settings screen
@@ -196,10 +178,9 @@ Company Settings navigation uses `GET/PUT /api/v1/me/company`. Pay Rules is open
 `PUT /api/v1/me/pay-policy`, and optionally
 `GET /api/v1/me/pay-policy/versions`.
 
-The current app uses native stacks. The new role shell adds bottom navigation
-for `Dashboard`, `Shifts`, `Payroll`, and `More` for both WORKER and FOREMAN;
-implementation may add `@react-navigation/bottom-tabs` while preserving typed
-native-stack detail flows, auth/company gates, existing actions, and Android
+The role shell uses React Navigation bottom tabs for `Dashboard`, `Shifts`,
+`Payroll` and `More` for both roles. Preserve typed native-stack details,
+auth/company gates, existing actions and Android
 hardware-back behavior. WORKER Shifts opens the full personal attendance list
 from `GET /api/v1/me/shifts/page` (the existing `MyShiftHistory` item behavior
 inside the new page envelope). FOREMAN Shifts opens a full managed-shift list
@@ -229,19 +210,9 @@ distinct.
 
 ### Shared presentation and state contract
 
-Screens use the token and semantic-component layers in
-`UI_DESIGN_SYSTEM.md`. Evolve the current `Screen`, `Button`, `FormField`,
-`StatusBadge`, `StateMessage`, `SegmentedControl`, shift cards, and payout card
-before introducing parallel components. Add shared `ScreenHeader`, `Card`,
-`AppIcon`, `SectionHeader`, `ActionTile`, identity/company summary patterns,
-`Metric`, `SettingGroup`, and dedicated empty/feedback abstractions only where
-the documented contract requires them and the pattern genuinely repeats.
-
-The theme/shared-component correction stage must happen before screen
-migrations. It preserves existing accessibility and behavior while evolving the
-visual composition primitives and unified icon approach required by the global
-reference contract. Already-correct functional work remains usable; it is not,
-by itself, evidence of visual approval.
+Use the shared components in `UI_DESIGN_SYSTEM.md` §4. Check the impact on
+existing screens before changing a shared component. Preserve accessibility
+and behavior across affected states.
 
 Every redesigned network screen must preserve:
 
@@ -257,42 +228,39 @@ Status badges use the canonical copy dictionary in `UI_DESIGN_SYSTEM.md`.
 Shift, attendance, attendance payment, payout request, PayCalculation snapshot,
 and pause states must not be collapsed into one label.
 
-### Full reference-driven screen scope
+### Screen scope and actions
 
-The migration covers current mobile MVP components and the newly specified
-role shell/settings views below. Existing route names are
-shown in parentheses when the screen is registered in a native stack. The
-session, unsupported-role, and company gates remain conditional UI and do not
-become new navigation destinations.
+See `UI_DESIGN_SYSTEM.md` §8 for production composition. The session,
+unsupported-role and company gates are conditional flows. The table covers
+production behavior. Prototype scenarios may use synthetic data only within
+the approved experiment in [DOCS_POLICY.md](DOCS_POLICY.md#design-in-code).
 
-| Screen/component | Composition outcome |
+| Screen/component | Required behavior |
 | --- | --- |
-| `LoginScreen` (`Login`) | Compact ShiftPay brand, `Welcome back`, product sentence, separately approved construction hero, overlapping elevated form card, icon-supported credentials, primary Log in, visible Forgot password, `or`, secondary Create account. |
-| Forgot password | Public email request, six-digit code and new-password confirmation, then Login; shared branded auth form shell with reachable Back and no automatic session. |
-| `RegisterScreen` (`Register`) | Shared branded auth/onboarding shell, clear intro, elevated grouped account/role form, and reference-like action hierarchy. |
-| `RestoreSessionScreen` | Branded system-state shell with intentional loading feedback. |
-| `UnsupportedRoleScreen` | Branded system-state shell with clear explanation and only existing recovery/logout behavior. |
-| `JoinCompanyScreen` | Branded worker onboarding shell, elevated join-code form, explanation, prominent join action, and visible Settings button that returns here on close. |
-| `CreateCompanyScreen` | Branded foreman onboarding shell, elevated grouped company/currency/default-rate form, explanations, prominent create action, and visible Settings button that returns here on close. |
-| `WorkerDashboardScreen` (`WorkerDashboard`) | Identity/role header with a separate visible Settings button, returned company summary, a row of near-square Join shift/My shift history/Payroll tiles, latest five shifts, View all, expandable semantic shift cards, and bottom navigation. |
-| `JoinShiftScreen` (`JoinShift`) | Strong header, elevated join-code card, contextual help, clear feedback, and keyboard-safe primary action. |
-| `MyShiftHistoryScreen` (`MyShiftHistory`; WORKER Shifts) | Cursor-paged personal attendance history, first 20 plus Load more, expandable cards, visible Full view, icon metadata, and separate dates/duration/amount/status. |
-| `WorkerPayrollScreen` (`WorkerPayroll`) | Strong header, surfaced selection, compact payable cards, backend-preview metrics, primary request action, segmented history, semantic request cards. |
-| `WorkerShiftDetailsScreen` (`WorkerShiftDetails`) | Strong header, primary state/status summary, grouped timing/work/pay cards, returned metrics/breakdown, contextual pause action. |
-| `ForemanDashboardScreen` (`ForemanDashboard`) | Identity/role header with a separate visible Settings button, returned company/join-code summary, a row of near-square Create shift/My shift history/Payroll tiles, latest five managed shifts, View all, expandable cards, and bottom navigation. |
+| `LoginScreen` (`Login`) | Email and password, password visibility, Log in, visible Forgot password and Create account. |
+| Forgot password | Public email request, six-digit code and new-password confirmation, then Login. Keep Back reachable and require explicit sign-in. |
+| `RegisterScreen` (`Register`) | Account and role selection, registration and email verification. |
+| `RestoreSessionScreen` | Loading feedback while restoring the protected session. |
+| `UnsupportedRoleScreen` | Explain the unsupported role and offer only existing recovery/logout actions. |
+| `JoinCompanyScreen` | Explain joining by code. Keep Settings visible and return to the same draft on close. |
+| `CreateCompanyScreen` | Explain company, currency and default-rate inputs. Keep Settings visible and return to the same draft on close. |
+| `WorkerDashboardScreen` (`WorkerDashboard`) | Identity, role, company, separate Settings, Join shift, My shift history, Payroll, latest five shifts, View all, inline expansion, Full view, refresh/retry, logout and bottom navigation. |
+| `JoinShiftScreen` (`JoinShift`) | Code entry, eligibility guidance, accessible feedback and keyboard-safe join action. |
+| `MyShiftHistoryScreen` (`MyShiftHistory`; WORKER Shifts) | Cursor-paged personal attendance history, first 20 plus Load more, inline expansion, visible Full view and separate dates/duration/amount/status. |
+| `WorkerPayrollScreen` (`WorkerPayroll`) | Payable work selection, backend preview, request creation and request history by status. |
+| `WorkerShiftDetailsScreen` (`WorkerShiftDetails`) | Status, timing, work, returned pay breakdown and applicable pause action. |
+| `ForemanDashboardScreen` (`ForemanDashboard`) | Identity, role, company and join code, separate Settings, Create shift, My shift history, Payroll, latest five managed shifts, View all, inline expansion, Full view, refresh/retry, logout and bottom navigation. |
 | Foreman managed Shifts view | Cursor-paged managed-shift list, first 20 plus Load more, expandable cards, visible Full view, and existing foreman shift details. |
 | Worker/Foreman Settings | Own name, email, and password areas plus read-only applicable company timezone; available during company onboarding; FOREMAN gets Company Settings navigation only after company creation. |
 | More tab | Selectable bottom destination with empty content and no functions or explanatory message. |
-| `CreateShiftScreen` (`CreateShift`) | Strong header, grouped shift/rate cards with explanations and company/currency context, keyboard-safe create action. |
-| `ForemanShiftDetailsScreen` (`ForemanShiftDetails`) | Strong header, lifecycle/status summary, grouped shift/pause/attendance/rate cards, metrics, contextual actions, separated destructive decisions. |
-| `ShiftSummaryScreen` (`ShiftSummary`) | Strong result header, primary closed/status summary, returned total metrics, grouped worker cards, layered attendance/pay breakdown. |
-| `ForemanPayrollRequestsScreen` (`ForemanPayrollRequests`) | Strong header, PENDING/APPROVED segment surface, compact request cards, icon metadata, chips, and conditional approve action. |
-| `ForemanCompanySettingsScreen` (`ForemanCompanySettings`) | Strong header, grouped identity/localization/default/read-only cards, explained Pay Rules row, visible dirty/save feedback, keyboard-safe actions. |
-| `ForemanPayRulesScreen` (`ForemanPayRules`) | Strong header, policy/version summary, grouped week/stacking settings, structured rule cards/editor, explanations, visible async/save state. |
+| `CreateShiftScreen` (`CreateShift`) | Explain shift and rate inputs with company/currency context. Keep create reachable with the keyboard open. |
+| `ForemanShiftDetailsScreen` (`ForemanShiftDetails`) | Status, shift, pause, attendance, rates, returned metrics and lifecycle actions. Separate destructive decisions. |
+| `ShiftSummaryScreen` (`ShiftSummary`) | Closed status, returned totals and per-worker attendance/pay breakdown. |
+| `ForemanPayrollRequestsScreen` (`ForemanPayrollRequests`) | PENDING/APPROVED filters, request status and details, conditional approve action. |
+| `ForemanCompanySettingsScreen` (`ForemanCompanySettings`) | Identity, localization, defaults, read-only details, Pay Rules link, visible dirty/save feedback and keyboard-safe actions. |
+| `ForemanPayRulesScreen` (`ForemanPayRules`) | Policy version, week, stacking, rule editor, explanations, visible async/save state. |
 
-Every composition uses only real fields, statuses, and actions returned or
-already available to that screen. The reference must not supply missing data or
-new destinations.
+Production uses only fields, statuses and actions available to each screen.
 
 ## 5. Screens
 
@@ -333,15 +301,9 @@ Rules:
 - block duplicate submit while authentication is in flight
 - provide an accessible password-visibility action
 - keep submit reachable with the keyboard and increased system text size
-- implement the full Login composition from the scope table, including the
-  construction hero and elevated/overlapping form card
-- use `mobile/assets/images/login-hero.png`; the exact bitmap must receive
-  separate user visual approval before implementation and may be derived from
-  the reference or created as a new AI-generated variant in a close style
-- bundle the hero locally, mark it decorative/accessibility-hidden, include no
-  third-party text/branding or recognizable person, and use a
-  portrait-responsive crop that preserves keyboard/form reachability
-- do not add the reference image's Terms/Privacy copy or legal routes
+- Follow the Login asset and composition contract in `UI_DESIGN_SYSTEM.md` §8.
+  Keep the hero decorative, accessibility-hidden and clear of keyboard/form
+  interaction. Do not add Terms/Privacy copy or legal routes.
 
 ### Forgot password
 
@@ -471,7 +433,7 @@ API calls:
 Rules:
 
 - use the shared branded auth/onboarding shell, clear intro, elevated grouped
-  form surface, and primary/secondary action hierarchy from the scope table
+  form surface, and primary/secondary action hierarchy in `UI_DESIGN_SYSTEM.md` §8
 - do not allow `ADMIN` registration in the mobile UI
 - after FOREMAN registration/login, prompt company creation if no company exists
 - after WORKER registration/login, prompt company join if no company exists
@@ -525,7 +487,7 @@ API calls:
 Rules:
 
 - use the shared branded onboarding shell and grouped elevated company form
-  from the scope table; keep the final action keyboard-safe
+  in `UI_DESIGN_SYSTEM.md` §8. Keep the final action keyboard-safe
 - only FOREMAN uses this screen
 - FOREMAN cannot create or start shifts before company creation
 - currency label is required free-form display text; examples such as `EUR`, `€`, `USD`, `долар`, `грн`, or `元` are hints, not a closed list. Use the exact shared boundary algorithm: remove only leading/trailing code points in this set, U+0009–U+000D, U+0020, U+0085, U+00A0, U+1680, U+2000–U+200A, U+2028, U+2029, U+202F, U+205F, and U+3000; reject a blank result; then limit it to 64 Unicode code points, not UTF-8 bytes or UTF-16 code units. Preserve all non-boundary Unicode/case without normalization. Do not rely on JavaScript `trim()`; backend validation is authoritative, and the screen must display a backend field-validation response if rejected
@@ -556,7 +518,7 @@ API calls:
 Rules:
 
 - use the shared branded onboarding shell, elevated join-code surface, and
-  reference-like action/feedback hierarchy from the scope table
+  action/feedback hierarchy in `UI_DESIGN_SYSTEM.md` §8
 - only WORKER uses this screen
 - normalize company join code visually as uppercase if practical
 - WORKER cannot join a shift before joining that shift's company
@@ -574,7 +536,10 @@ Content:
 - current user name
 - company name when joined
 - primary action to join a shift
-- `Join shift`, `My shift history`, and `Payroll` as one group of three near-square tiles, with the first tile green
+- `Join shift` by code, `My shift history` and `Payroll`. Follow the current
+  production layout in `SPEC.md` §4.5 and `UI_DESIGN_SYSTEM.md` §8. The proposed
+  A3 experiment may change placement while preserving all destinations.
+- refresh on focus, pull to refresh, retry on failure and Log out with busy/error feedback
 - separate visible button labelled `Settings`
 - at most five latest joined shifts in backend order, with `View all` to full Shifts history
 - a chevron on each shift card to expand its returned details inline, plus access to the existing detail screen
@@ -587,7 +552,7 @@ API calls:
 - `GET /api/v1/me/shifts/page?limit=5`
 
 The full history remains available even when the dashboard only shows five
-cards. The dashboard does not load continuation pages. Each tile, chevron, and
+cards. The dashboard does not load continuation pages. Each action, chevron, and
 visible `Full view` action must remain readable and reachable on a narrow phone
 and at font scale 1.5.
 
@@ -779,7 +744,8 @@ Content:
 
 - current user name
 - company name
-- `Create shift`, `My shift history`, and `Payroll` as one group of three near-square tiles, with the first tile green
+- `Create shift`, `My shift history` (managed shifts) and `Payroll`; see
+  `UI_DESIGN_SYSTEM.md` §8 for the production layout
 - separate visible button labelled `Settings`; Company Settings and Pay Rules are reached from foreman Settings after company creation
 - at most five latest managed shifts in backend order, with `View all` to the full managed Shifts view
 - a chevron on each managed-shift card to expand returned details inline, plus access to the existing detail screen
@@ -929,11 +895,11 @@ Content:
 - company name
 - read-only company default worker hourly rate and currency label used for examples
 - current policy version and company timezone
-- “Week starts on” selector with helper text explaining that it is the first day of the working week and the weekly overtime counter resets at the beginning of that day in the company timezone
+- “Week starts on” selector with guidance explaining that it is the first day of the working week and the weekly overtime counter resets at the beginning of that day in the company timezone
 - stacking strategy segmented control labelled `Combine all premiums` for backend `ADD` and `Use highest premium only` for backend `HIGHEST_ONLY`
 - enable/disable rule toggles
 - percentage inputs for each enabled rule
-- per-rule illustrative premium/rate preview when a company default worker rate exists
+- per-rule illustrative premium/rate preview when a company default worker rate and currency label exist
 - “Time of day” inputs for `TIME_OF_DAY`
 - “Daily overtime”, “Weekly overtime”, and “Monthly overtime” threshold inputs for `DAILY_OVERTIME`, `WEEKLY_OVERTIME`, and `MONTHLY_OVERTIME`
 - selected-weekday multi-select for `DAY_OF_WEEK`
@@ -976,8 +942,43 @@ Rules:
 - when Company.defaultWorkerHourlyRate exists, entering a percentage may show `Premium: +5.00 EUR/hour` and `Rate with this rule only: 25.00 EUR/hour` for base 20.00 and 25%, using the current Company.currencyLabel
 - the preview is clearly labelled as an example using the company worker default. It does not promise that a rule applies to a real shift and does not combine stacking, evaluate overtime, segment work, or calculate salary, payroll, or payout totals
 - do not use defaultForemanHourlyRate for this preview because foreman premium pay remains deferred
-- no preview is shown when the company worker default is absent; direct the foreman to Company Settings
+- if the company worker default or currency label is missing, hide the example
+  and offer Open Company Settings. Never substitute a rate or label
 - apart from this single-rule illustrative preview, mobile must not calculate premium pay, overtime, effective rates, or pay totals
+- use positive thresholds in whole minutes after conversion from hours. Preserve
+  the company's timezone for all local boundaries. Save creates a new current
+  version for future shift starts and leaves earlier versions and frozen results
+  intact. Reload fetches the policy and company settings and may replace the draft.
+- preserve the coherent policy/settings pair, focus generation, freshness gate,
+  queued loads and stale-response guards. Keep Save disabled while clean, busy
+  or awaiting required refresh.
+
+#### Pay Rules contextual help
+
+Long explanations may move to contextual help under [Progressive Disclosure](UI_DESIGN_SYSTEM.md#progressive-disclosure).
+For each existing explanation, record its source and corresponding visible hint
+or specific help topic in the screen proposal. Check the mapping against the
+current editor and the rules above before approval. Preserve all examples and
+their meaning, including the following coverage.
+
+| Control | Visible guidance | Help topic and examples |
+| --- | --- | --- |
+| Week starts on | First working day and company timezone | Weekly reset at the selected local day start, e.g. Monday. |
+| Stacking | Both labels and the effect of the selection | ADD combines matching premiums on one base. HIGHEST_ONLY uses the largest. Retain the contrasting examples in `SPEC.md` §12.1. |
+| Time of day | Local time format, distinct endpoints and midnight crossing | Night interval, e.g. 22:00–06:00. |
+| Daily overtime | Positive threshold in hours | Payable time within one local day, e.g. after 8 hours. |
+| Weekly overtime | Positive threshold in hours | Payable time from the chosen week start, e.g. after 40 hours. |
+| Monthly overtime | Positive threshold in hours | Calendar month reset on the first day, e.g. 180 hours as an illustration only. |
+| Day of week | Select local weekdays | Matching selected days, e.g. Sunday after a Saturday midnight crossing. |
+| Holiday | Manual local date, format and optional label | Company dates only, e.g. 2026-12-25. No automatic holiday calendar. |
+| Rule and percentage | Enabled state, range, precision, zero and single-rule example limits | Worker default and one percentage, e.g. 20.00 EUR/hour at 25%. Explain the illustrative rate and backend ownership. |
+| Policy, Save and Reload | Current version, unsaved changes, save outcome and draft replacement warning | Version history, shift-start freeze and company-local boundaries. |
+
+Keep field constraints, selection consequences, critical warnings, errors,
+draft state, Save/Reload effects and the preview disclaimer visible. Opening
+help must preserve the draft, field errors and focus lifecycle without a
+reload or mutation. Verify accessible dismissal, system Back, focus return,
+localized long text and scrolling with the keyboard open.
 
 ### CreateShiftScreen
 
@@ -1257,44 +1258,33 @@ Show success feedback for:
 | Unsupported Role | Real unsupported role, existing recovery/logout action and busy/error behavior where applicable, long text/font scale, and narrow viewport. |
 | Join Company | Initial/content, validation, unknown code, submitting/disabled, success transition, visible Settings/open/return with retained input, keyboard, long text/font scale, and narrow viewport. |
 | Create Company | Initial/content, optional/default-rate variants, validation/server error, submitting/disabled, success, visible Settings/open/return with retained input and no Company Settings link, keyboard, long Unicode text, font scale 1.5, and narrow viewport. |
-| Worker dashboard | Initial load, refresh, no company gate, no shifts, error/retry, current OPEN/ACTIVE state, attendance approval, payment and pause states, long returned text, font scale 1.5, and narrow viewport. |
+| Worker dashboard | Initial load, refresh, no company gate, no shifts, error/retry, OPEN/ACTIVE, cancelled/discarded, waiting/approved attendance, payment and pause states, missing values and real zero, long returned text, font scale 1.5, and narrow viewport. |
 | Join Shift | Initial/content, validation, duplicate/unknown/forbidden/lifecycle errors, submitting/disabled, success, keyboard, long text/font scale, and narrow viewport. |
-| WORKER Shifts | `/api/v1/me/shifts/page`, first 20, Load more/terminal page/continuation retry, empty/join action, cancelled/discarded non-payable rows, pending/null fields, legacy null currency, inline returned details, visible Full view, long text/font scale, and narrow viewport. This destination has its own code/device/user acceptance before bottom-shell integration. |
+| WORKER Shifts | `/api/v1/me/shifts/page`, first 20, Load more/terminal page/continuation retry, empty/join action, cancelled/discarded non-payable rows, pending/null fields, legacy null currency, inline returned details, visible Full view, long text/font scale, and narrow viewport. This destination has its own code/device/user acceptance before bottom-shell acceptance. |
 | Worker payroll | Initial load, no payable work, no requests, preview loading/error/stale result, empty/mixed/null-label selection disable, create conflict/success, refreshed history, long real data, font scale 1.5, and narrow viewport. |
 | Worker shift details | Initial/content, returned status combinations, pause mutation busy/error/success, closed breakdown complete/unavailable/absent, nullable data, long text/font scale, and narrow viewport. |
 | Foreman dashboard | Initial load, refresh with content retained, no company gate, no managed shifts, error/retry, active status within backend order, all canonical shift statuses, long returned text, font scale 1.5, and narrow viewport. |
-| Bottom shell | Integration begins only after separately accepted WORKER Shifts, FOREMAN Shifts, and empty More; then verify role-specific Dashboard/Shifts/Payroll/More routing, selected state, safe area, long labels, font scale 1.5, narrow viewport, and native-stack back transitions. |
+| Bottom shell | For Milestone 8.1 accept WORKER Shifts, FOREMAN Shifts and empty More separately before shell acceptance. Verify role-specific Dashboard/Shifts/Payroll/More routing, selected state, safe area, long labels, font scale 1.5, narrow viewport, and native-stack back transitions. |
 | Empty More | Both roles, selectable/selected state, intentionally empty content with no invented message/action, safe area, back/tab restoration, font scale 1.5, and narrow viewport. |
 | Own Settings | Both roles before and after company onboarding; exact opener return; name/email/password areas; applicable timezone; start/confirm/resend/cancel email states; code and absolute expiry; fifth-attempt terminal 409 without Retry-After; temporary rate limits; uniqueness and credential errors; password validation; `CREDENTIAL_VERSION_CONFLICT`/`SESSION_REVOKED` reconciliation; protected replacement-session storage success/failure with no AsyncStorage fallback; duplicate-save prevention; refreshed identity; secret clearing; keyboard; font scale 1.5; and narrow viewport. |
-| Foreman Shifts | `/api/v1/me/managed-shifts/page`, first 20, Load more/terminal page/continuation retry, backend ordering, empty/error/refresh, all real statuses, expandable returned details, and visible Full view to foreman shift details. This destination has its own code/device/user acceptance before bottom-shell integration. |
+| Foreman Shifts | `/api/v1/me/managed-shifts/page`, first 20, Load more/terminal page/continuation retry, backend ordering, empty/error/refresh, all real statuses, expandable returned details, and visible Full view to foreman shift details. This destination has its own code/device/user acceptance before bottom-shell acceptance. |
 | Create Shift | Blocking settings load, defaults/overrides including zero, missing-rate/null-label routing, validation/server error, submitting/disabled, keyboard, long text/font scale, and narrow viewport. |
 | Foreman shift details | Initial/content, attendance empty/data/error, approval and lifecycle mutations disabled/busy/error/success, short-shift decision, pause states, all real statuses, breakdown variants, long text/font scale, and narrow viewport. |
 | Shift Summary | Loading, not-closed/error/retry, empty/single/many workers, legacy and COMPLETE/UNAVAILABLE breakdowns, nullable label, long values/text, font scale 1.5, and narrow viewport. |
 | Foreman payroll requests | Initial load, empty PENDING and APPROVED filters, refresh, approval loading/success, stale conflict, real `approvedAt` and `paidAt`, legacy null label, long text/font scale, and narrow viewport. |
 | Company Settings | Blocking load, failed initial load/retry, migrated null label, route notice, dirty form, field/server error, saving/disabled, saved state, Pay Rules transition, keyboard, long Unicode/font scale, and narrow viewport. |
-| Pay Rules | Blocking coherent-pair load, background refresh, required refresh/failure/retry, save loading/success/field error, focus/unmount/stale responses, empty/all rule editors, queued refresh, keyboard, long text/font scale, and narrow viewport. |
+| Pay Rules | Blocking coherent-pair load, background refresh, required refresh/failure/retry, save loading/success/field error, focus/unmount/stale responses, empty/all rule editors, queued refresh, keyboard, long text/font scale, narrow viewport and contextual help when used. |
 
 The state coverage above must use real typed fixtures or API data and real
 returned statuses where the screen is network-backed. Screenshot mock values do
 not replace behavior tests.
 
-## 7. Basic Visual Direction
+## 7. Visual direction and acceptance
 
-- Follow the canonical tokens, semantic components, status copy, and responsive
-  rules in `UI_DESIGN_SYSTEM.md`.
-- Treat `DesignExample.png` as the approved visual-language and composition
-  reference for every mobile MVP screen. Each screen must recognizably carry
-  its layered surfaces, hierarchy, actions, cards, semantic chips, icon
-  treatment, and teal/slate language without literal pixel copying.
-- A token-only reskin of an old layout is not accepted unless the unchanged
-  composition has a documented, screen-specific justification.
-- Use the separately approved Login hero only under its explicit asset contract.
-  The bottom tabs and visible Settings button are specified above; the reference's
-  hamburger, legal links, and mock data do not create further requirements.
-- Where the bitmap conflicts with the newer product decision, Markdown wins:
-  the second FOREMAN tile is `My shift history`, not `Company Settings`, and
-  timezone appears in Settings, not on the dashboard. Do not edit the bitmap.
-- Rebranding is deferred. The visible product name remains `ShiftPay`.
+Follow [UI_DESIGN_SYSTEM.md](UI_DESIGN_SYSTEM.md) for A3 Soft Teal, the
+historical reference, production composition and approved screen variants.
+Keep ShiftPay branding, Settings outside More, Company Settings under foreman
+Settings and timezone in Settings. Preserve all role and data boundaries.
 
 ### Accessibility and responsive acceptance
 
@@ -1304,7 +1294,9 @@ not replace behavior tests.
   errors, controls, or badges. Long person, company, location, currency, and
   rule names wrap instead of disappearing behind one-line truncation.
 - All actions expose accessible name, role, disabled/selected/busy state, and at
-  least a 44 x 44 touch target. Color never carries status alone.
+  least a 44 × 44 dp touch target. Color never carries status alone.
+- Keep tab names readable without breaking words. Preserve system Back,
+  focus return and accessible dismissal for contextual help.
 - Verify WCAG AA contrast for normal/large text, graphics, badges, focus, and
   disabled states.
 - Preserve meaningful screen-reader order and announce important error/success
@@ -1312,25 +1304,15 @@ not replace behavior tests.
 
 ### Per-screen review gate
 
-For every screen, use this gate in order:
-
-1. Implement without commit or push.
-2. Run typecheck, lint, focused tests, relevant regressions, and
-   `git diff --check`.
-3. Obtain an independent read-only review, correct every finding, and repeat
-   until the reviewer reports `NO FINDINGS`.
-4. Review the real app on an Android device or emulator. Check every relevant
-   initial/content, loading, empty, error/retry, mutation-disabled, long-text,
-   keyboard, font-scale-1.5, narrow-viewport, and real-status/data state from
-   the table above. Record device/OS, viewport or orientation, font scale, and
-   screenshots.
-5. Obtain explicit user visual approval. Only then create and push the
-   screen's feature-branch commit and begin the next screen.
-
-Android is the current validation platform. Document iOS as unavailable until
-that platform can be reviewed; Android approval does not silently imply iOS
-approval. A screen is not complete merely because its populated happy path
-resembles the reference.
+For the new cycle, use [Design in Code](TASKS.md#design-in-code) and
+[Design Fidelity Review](UI_DESIGN_SYSTEM.md#design-fidelity-review). Compare
+the prototype with its reference, then the integrated screen with the approved
+prototype. The owner approves each separately. For production, apply the
+[screen acceptance gate](UI_DESIGN_SYSTEM.md#production-screen-acceptance)
+to all relevant states in §6, including independent read-only review,
+correction and repeat review until `NO FINDINGS`, native Android evidence and
+owner approval. Record iOS availability separately. Only the owner commits
+and pushes the approved integration.
 
 ## 8. Out Of Scope For Mobile MVP
 

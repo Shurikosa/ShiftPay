@@ -1,32 +1,35 @@
 # ShiftPay Mobile UI Design System
 
-Version: 2.1 · 18 October 2026
+Version: 2.2 · 28 December 2026
 
 This document is the canonical visual and interaction specification for the
 ShiftPay React Native / Expo application. Product behavior remains defined by
 `SPEC.md`, HTTP contracts by `API.md`, mobile flows by `MOBILE_UX.md`, and the
 implementation sequence by `TASKS.md`.
 
-[`DesignExample.png`](DesignExample.png) is the approved visual-language and
-composition reference for the entire mobile MVP. Every mobile screen must
-recognizably inherit its hierarchy, layered surfaces, cards, action treatment,
-status presentation, icon-supported metadata, and teal/slate visual language;
-pixel-for-pixel copying is not required. The image remains non-normative for
-API contracts, routes, actions, returned data, status meanings, business rules,
-permissions, calculations, and legal copy. Anything shown in the image but
-absent from the canonical Markdown contracts remains out of scope.
+- **Visual direction.** [A3 Soft Teal](Evour_%20м’який%20смарагдовий%20і%20бірюзовий%20інтерфейси.png)
+  (right panel) is approved for ShiftPay. Use its soft teal header, light
+  action and list surfaces, compact rows and pastel status labels as a guide.
+  [DesignExample.png](DesignExample.png) is the historical ShiftPay reference
+  for the compact profile, photographic Login, semantic icons, pastel statuses
+  and compact navigation.
+- **Proposed variant.** Under [Design in Code](DOCS_POLICY.md#design-in-code),
+  Designer may explore a different hierarchy and layout within the assigned
+  experiment. Keep the screen's actions, roles, data limits and behavior.
+- **Approved screen reference.** The owner selects a specific prototype variant,
+  revision, scenarios and accepted adaptations. Record these with the evidence
+  in the screen specification. Until independent review and integration of
+  that decision, the current production composition in §8 and `SPEC.md` §4.5
+  applies in full. A visual direction alone grants no screen approval.
 
-Two newer product decisions intentionally override literal bitmap content:
-the second FOREMAN dashboard tile is `My shift history`, not `Company
-Settings`, and company timezone is shown in Settings, not on the dashboard.
-The bitmap still governs style and composition; it must not be edited to encode
-these behavioral decisions.
+Images supply no routes, permissions, status meanings, calculations, legal
+copy or product data. The second FOREMAN tile is `My shift history`; Company
+Settings remains under Settings. Show company timezone in Settings.
 
 ## 1. Scope and invariants
 
-The reference-driven visual redesign covers the complete mobile MVP. The new
-own-profile Settings flow is a separately documented API change: update the
-canonical contract, then backend, then mobile typed client and UI. Visual
+The visual system covers the complete mobile MVP. Own Settings has a separate
+API contract. Follow [DOCS_POLICY.md](DOCS_POLICY.md) for changes. Visual
 changes do not independently alter other backend APIs, authorization, role
 permissions, pay or payout calculations, persistence, or business rules.
 Existing contexts, lifecycle actions, error handling, concurrency protections,
@@ -57,22 +60,20 @@ The redesign must preserve these invariants:
 - the UI must not claim a per-shift policy version where the current DTO does
   not provide one.
 
-The reference image does not by itself add Terms/Privacy routes, QR scanning,
+The references do not by themselves add Terms/Privacy routes, QR scanning,
 an independent hamburger destination, legal screens, mock worker counts,
 fabricated pay values, or any other absent feature. Bottom tabs and own
 Settings are separately specified in the canonical mobile UX; the existing
 FOREMAN-only Company Settings route remains nested under foreman Settings.
-The Login hero slot is a
-presentation-only exception governed by section 8; the exact bitmap
-still requires separate visual approval and adds no product functionality.
+The Login hero has its own visual approval gate in §8.
 
 ## 2. Product direction
 
 ShiftPay should feel calm, reliable, modern, and quick to scan during a shift.
-The complete app uses a light cool canvas, dark slate typography, teal/emerald
-brand accents, rounded elevated or bordered surfaces, and restrained semantic
-status colors. Put the current task and its result first; keep audit detail and
-policy configuration in their existing dedicated views.
+The current production baseline uses a light cool canvas, dark slate type,
+teal/emerald accents, rounded elevated or bordered surfaces and restrained
+semantic status colors. Put the current task and its result first. Keep audit
+detail and policy configuration in their existing dedicated views.
 
 The product name remains `ShiftPay`. Rebranding is deferred to a separate final
 stage and is not part of this migration.
@@ -87,13 +88,13 @@ Design principles:
 3. Use one clear primary action per screen or section, supported by visually
    distinct secondary and tertiary actions. Keep destructive actions separate
    and preserve existing confirmation behavior.
-4. Use dashboard action tiles for the specified real destinations, and group
+4. Keep dashboard destinations reachable, and group
    related form/settings controls into explained sections.
 5. Use the same semantic component for the same job throughout the app, but
    create a shared primitive only when the pattern genuinely repeats.
 6. Keep number and unit together and allow both to wrap without clipping.
-7. Explain policy implications beside controls, including stacking, timezone,
-   thresholds, and immutable versions.
+7. Keep policy consequences beside controls. Use contextual help for longer
+   explanations of stacking, timezone, thresholds and immutable versions.
 8. Keep identity, role, and company context visible where relevant while
    sharing tokens and components.
 9. Use deliberate whitespace and subtle depth/surface separation; avoid both
@@ -102,6 +103,14 @@ Design principles:
     display, responsive wrapping, and a system font scale of at least 1.5.
 
 ## 3. Foundations
+
+The existing tokens remain the implementation baseline. PNG pixels do not
+set final colors, dimensions, typography or other tokens. For A3, map each
+semantic role to its token, component, states and checks. Start locally with
+header background and text, system bar icons, primary action, list surface,
+dividers, statuses and help. Check contrast across dark/light transitions
+and affected screens before proposing shared changes. Approve exact values
+with the theme and assess font, navigation and dependency changes separately.
 
 ### 3.1 Color tokens
 
@@ -202,7 +211,7 @@ parallel abstractions:
 | `TextField` | evolve `FormField` | Persistent label, hint, field error, keyboard type, focus and optional trailing action; preserve input after rejection. |
 | `Card` | new primitive | Surface, border, radius, padding and optional press state; nested surface remains distinguishable. |
 | `SectionHeader` | new shared component where repeated | Wrapping section title, optional supporting text, and optional real named action such as View all. |
-| `ActionTile` | new dashboard primitive | Near-square three-across group for each dashboard, icon, wrapping destination label, pressed/disabled state; green primary tile and semantic secondary icon colors. |
+| `ActionTile` | new dashboard primitive | Current production dashboards use a near-square three-across group, icon, wrapping destination label, pressed/disabled state; green primary tile and semantic secondary icon colors. |
 | `IdentityHeader` / `CompanySummary` | shared pattern where repeated | Real user/role identity and returned company context without fabricated metrics. |
 | `StatusBadge` | evolve `StatusBadge` | Domain-specific visible copy plus semantic tone; wraps and never relies on color alone. |
 | `Metric` | new component | Label, value, unit, explanation, pending and unavailable variants. |
@@ -210,6 +219,8 @@ parallel abstractions:
 | `RequestCard` | evolve `PayoutRequestCard` | Worker/company, request status, selected work, raw time, final payout and returned timestamps; compact-card field limits remain. |
 | `SegmentedControl` | evolve existing component | Accessible selected/disabled states; wrapping or scrolling labels at large text/narrow widths. |
 | `SettingGroup` | new component | Heading, explanation, controls, dirty/saving/saved/error feedback. |
+| `InfoButton` | contextual help | Named topic-specific action using AppIcon, with an accessible label and a 44 × 44 dp target. |
+| `InfoBottomSheet` | contextual help | Localized, scrollable modal with an accessible heading, close action and focus restoration. |
 | `EmptyState` | split from `StateMessage` | Specific title, explanation, and one available next action. |
 | `Feedback` | evolve/split `StateMessage` | Loading, inline/screen error, retry, warning, and success; announce important updates accessibly. |
 
@@ -220,13 +231,24 @@ domain validation/calculation. Identity/company summaries, section headers,
 metrics, action tiles, and redesigned cards should be shared only where their
 content and interaction contract actually repeats.
 
-## 5. Navigation map: current structure and planned role shell
+### Progressive Disclosure
 
-The current app uses `@react-navigation/native-stack` only;
-`@react-navigation/bottom-tabs` is not yet installed. Preserve its auth and
-detail transitions while adding the specified role shell:
+Keep the current task, input constraints, consequences, warnings, errors and
+draft state visible. An `InfoButton` may open an `InfoBottomSheet` for optional
+detail. Use the same presentation components in the app and Design System
+Playground. Allow long localized text to wrap and scroll within safe areas
+with large fonts and the keyboard present. Move screen-reader focus into
+the sheet, contain it there and return it to the trigger on close. Provide
+a named close button and support system Back. Opening or closing help must
+preserve the edited form, validation and scroll position without triggering
+Reload, Save or any data change. See [Pay Rules](MOBILE_UX.md#foremanpayrulesscreen).
 
-| Context | Planned route and nesting contract |
+## 5. Navigation map: current structure and role shell
+
+Preserve React Navigation native stacks and bottom tabs, including auth,
+company gates and detail transitions.
+
+| Context | Route and nesting contract |
 | --- | --- |
 | Session gate | `RestoreSessionScreen` while the stored session is resolved; it is not a new stack destination. |
 | Unauthenticated | `Login`, `Register`, registration email verification, and `ForgotPassword` email/code steps with visible Back to Login; verification and password reset create no session |
@@ -366,13 +388,15 @@ target.
 
 ### Full mobile scope and composition contract
 
-The reference-driven migration covers every current mobile MVP screen or gate
+The production specification covers every current mobile MVP screen or gate
 listed below. Route names are shown where the component is registered in a
 native stack; `RestoreSessionScreen`, `UnsupportedRoleScreen`,
 `JoinCompanyScreen`, and `CreateCompanyScreen` are current conditional gates,
-not authorization for new routes.
+not authorization for new routes. These compositions apply to production.
+Within a scoped experiment, follow the proposed variant and preserve the
+functional invariants in `MOBILE_UX.md`.
 
-| Screen/component (route where applicable) | Required reference-driven composition |
+| Screen/component (route where applicable) | Current production composition |
 | --- | --- |
 | `LoginScreen` (`Login`) | Compact ShiftPay brand area; large `Welcome back` title and product sentence; separately approved construction hero; elevated form card that visually overlaps/layers with the hero; icon-supported email/password fields; visible password action; primary Log in; visible Forgot password; `or` separator; secondary Create account. |
 | `ForgotPassword` | Shared branded auth shell; elevated email request form, then code/new-password form; visible Back, resend countdown, accessible errors and busy state, and explicit return to Login after success. |
@@ -387,7 +411,7 @@ not authorization for new routes.
 | `WorkerPayrollScreen` (`WorkerPayroll`) | Strong header; surfaced selection context; selectable payable-work cards; backend-preview metrics in a distinct summary card; primary request action; segmented request history; compact status-aware request cards. |
 | `WorkerShiftDetailsScreen` (`WorkerShiftDetails`) | Strong header; primary shift/attendance/payment status summary; grouped timing, work, and pay cards; returned metrics and breakdown; contextual pause action with clear primary/secondary state. |
 | `ForemanDashboardScreen` (`ForemanDashboard`) | Identity/FOREMAN header with Settings, returned company/join-code summary, one three-across near-square group of tiles (green Create shift; secondary My shift history and Payroll), latest five from `GET /api/v1/me/managed-shifts/page?limit=5`, View all, and expandable managed-shift cards. |
-| WORKER/FOREMAN bottom shell | Integrated only after separate WORKER Shifts, FOREMAN Shifts, and empty More acceptance; Dashboard, full role-specific Shifts, existing role Payroll, and empty selectable More, with accessible selected state and safe-area behavior. |
+| WORKER/FOREMAN bottom shell | Separate WORKER Shifts, FOREMAN Shifts and empty More gates precede shell acceptance; Dashboard, full role-specific Shifts, existing role Payroll, and empty selectable More, with accessible selected state and safe-area behavior. |
 | Empty More | A separately accepted selectable destination with no message, action, or promised feature. |
 | FOREMAN Shifts | `GET /api/v1/me/managed-shifts/page?limit=20`, then Load more; backend order, expandable returned details, visible Full view, and all real loading/empty/error/status states. |
 | Own Settings for both roles | Exactly own name, email, and password edit areas plus applicable read-only company timezone; available during onboarding; FOREMAN links to Company Settings and Pay Rules only after company creation. |
@@ -413,10 +437,11 @@ screen. They must not fabricate values or imply unsupported navigation.
   block duplicate submit. Keyboard and increased text must not hide submit.
 - Do not add reference-image Terms/Privacy links without real routes and
   approved legal copy.
-- The hero contract is `mobile/assets/images/login-hero.png`. Before mobile
-  implementation, the exact bitmap requires separate user visual approval. It
-  may be derived from the reference or be a new AI-generated image in a close
-  style. It must be locally bundled, decorative and accessibility-hidden,
+- The hero contract is `mobile/assets/images/login-hero.png`. The exact bitmap
+  requires separate owner approval before adoption. The bundled asset still
+  has an open approval gate in `TASKS.md`. A variant may be derived from
+  `DesignExample.png` or generated in a close style. It must be locally bundled,
+  decorative and accessibility-hidden,
   contain no third-party text/branding or recognizable person, and use a
   portrait-responsive crop that preserves form reachability on narrow/short
   screens and at increased font scale.
@@ -469,6 +494,37 @@ screen. They must not fabricate values or imply unsupported navigation.
 - Make a returned active status clear within the backend-ordered list and
   separate shift, attendance, payment,
   and pause state. Preserve no-company and no-shifts actions.
+
+#### First Design in Code experiment: Worker Dashboard
+
+Compare both variants with the same synthetic shift history, identity,
+company, ordering and screen state. Record the current three-tile requirement
+in `SPEC.md` §4.5 and the proposed change in the experiment. Explore a single
+prominent Join shift action for code entry with compact secondary transitions
+to My shift history and Payroll. Check their usefulness alongside the tabs.
+
+- **A3 Current API** uses only fields available from `GET /api/v1/users/me`
+  and `GET /api/v1/me/shifts/page?limit=5`. Adapt the header to available
+  content and document the proposed layout for comparison.
+- **A3 Demo** adds a weekly block with a visible “Демо-дані” label. Supply
+  worked hours, earnings and unpaid amounts as independent Mock Data.
+  The newest five records cannot establish a full week. Never derive these
+  figures from the list or add them to production DTOs. Display approval
+  does not settle financial semantics or authorize an API. Production needs
+  a separate owner decision, business requirements and contract.
+
+Keep ShiftPay, role, identity, company, a separate visible Settings button,
+View all, inline chevron, separate Full view, refresh/retry, logout and all
+four tabs (Dashboard, Shifts, Payroll, More). Preserve company gating, empty
+actions, backend order and distinct shift, attendance, pause and payment
+states. Show returned hours and amounts without expanding, respecting null,
+zero, historical currency and non-payable rows. Do not add QR, Home, Profile
+or other features from the concept. See [Worker UX](MOBILE_UX.md#workerdashboardscreen).
+
+Two complete shifts before scrolling on a standard screen are a proposed
+criterion. Record the actual count and viewport for each variant. A lower
+count alone is not a defect until the owner explicitly approves the target
+for that screen and scenario. Then apply the approved criterion.
 
 ### Shift history
 
@@ -556,7 +612,8 @@ screen. They must not fabricate values or imply unsupported navigation.
 - Preserve exact percentage/threshold validation and all six rule types
   (`TIME_OF_DAY`, `DAILY_OVERTIME`, `WEEKLY_OVERTIME`, `MONTHLY_OVERTIME`,
   `DAY_OF_WEEK`, and `HOLIDAY`), including manual holidays, weekday choices,
-  and the worker-default-only single-rule preview.
+  and the worker-default-only single-rule preview. Apply Progressive Disclosure
+  only with the explanation mapping in `MOBILE_UX.md`.
   No production pay, applicability, stacking, overtime, salary, or payout math
   is allowed in presentation code.
 
@@ -565,31 +622,34 @@ screen. They must not fabricate values or imply unsupported navigation.
 - Meet WCAG AA contrast targets: 4.5:1 for normal text and 3:1 for large text
   and essential graphics. Verify badge and disabled combinations on device.
 - Every control has an accessible name, role, and selected/disabled/busy state.
-  Icon-only controls require a name and at least a 44 x 44 target.
+  All actions require at least a 44 × 44 dp target, including icon-only controls.
 - Use meaningful reading order and announce important errors/success changes.
 - Support narrow phones, portrait and landscape where practical, safe-area
   insets, Android/iOS keyboard behavior, and large system fonts. Content scrolls
   instead of being clipped or placed behind the keyboard.
 - Long person/company/site/currency/rule names wrap. Do not use fixed heights
   that fail under localization or font scaling.
-- Keep three tiles in a left-to-right group with flexible width and growing
-  height where labels need multiple lines; do not clip labels at font scale 1.5.
+- For the current production tile layout, keep three tiles in a left-to-right
+  group with flexible width and growing height. Do not clip labels at 1.5.
   Bottom tabs and card chevrons have at least 44 x 44 touch targets and proper
-  selected/expanded accessibility state.
+  selected/expanded accessibility state. Keep tab labels readable and wrap
+  at word boundaries without splitting words or hiding actions. Check Back.
 - Copy remains concise and localizable. Uppercase enum values are not used as
   visual hierarchy when approved UI copy exists.
 
 ## 10. Migration and acceptance
 
-The previously implemented mobile redesign is a behavioral/accessibility
-foundation, not visual approval. First complete a correction stage that reviews
-the theme and all shared components against this global composition contract.
-Preserve correct behavior and accessibility while strengthening reusable
-composition primitives, the unified icon approach, action tiles,
-identity/company summaries, section headers, metrics, and redesigned cards only
-where patterns genuinely repeat.
+For the new cycle, use [Design in Code](TASKS.md#design-in-code), starting
+with Worker Dashboard. Review shared tokens and components for affected
+screens before changing them. Follow the [handoff policy](DOCS_POLICY.md#design-in-code)
+and the two comparisons below. Each screen needs its own composition and
+approval, including when it reuses shared components.
 
-After that correction stage, migrate one screen at a time in this order:
+### Milestone 8.1 sequence and outstanding acceptance
+
+The earlier migration began with a shared foundation correction. Its
+screen sequence below records the original scope and open gates. Refer to
+`TASKS.md` for completion status.
 
 1. `LoginScreen` after separate approval of `login-hero.png`.
 2. `RegisterScreen`.
@@ -625,16 +685,48 @@ code gate (typecheck, lint, focused tests, relevant regressions, diff check,
 and independent read-only review), Android device gate (all documented states,
 safe areas, back behavior, narrow viewport, and font scale 1.5), and explicit
 user visual-acceptance gate. Record iOS as unavailable where applicable. Do not
-start the next of these five stages until all three gates for the current stage
-pass.
-
-This ordering does not revoke or reopen any earlier completed and accepted
-migration. It adds explicit acceptance boundaries for the two new Shifts
-destinations before their shared shell integration.
+advance acceptance to the next of these five stages until all three gates
+for the current stage pass. The implemented shell still needs its own
+acceptance after the separate Shifts and More checks. Earlier approvals stand.
+This sequence concerns Milestone 8.1, including its outstanding acceptance,
+and does not schedule the new prototype.
 
 Do not redesign all screens in one implementation task. A later screen may
 reuse an already-approved shared primitive, but must still receive its own
 composition and approval gate.
+
+### Design Fidelity Review
+
+1. Open the reference and baseline with `view_image` before implementation.
+   Identify the applicable specification, scenario and approved deviations.
+   Designer compares the prototype against A3, the proposed adaptation and
+   functional invariants. Use the proposed screen description for layout
+   differences such as a replaced weekly block. Mobile and QA compare the
+   integrated screen against the owner-approved prototype in the same state.
+2. After implementation, capture a new ADB frame on the agreed Android
+   emulator using `adb -s SERIAL exec-out screencap -p`. Verify decoding and
+   dimensions, then open it with `view_image`. Use a unique ignored
+   `.ui-screenshots/<run-id>/` path. Keep baselines and prior iterations.
+   Start Gallery from Reset and capture full screen without Gallery controls.
+   Retain the demo label. Use comparable test data in the app.
+3. Compare hierarchy, actions, complete records before scrolling, proportions,
+   type, spacing, statuses, colors and navigation. Account for data differences,
+   system bars and Expo Go overlays. For Dashboard check about 411 dp at 1.0,
+   320 dp at 1.5 and 308.57 dp at 1.5. Cover both roles for shared changes.
+   Check touch targets, contrast and screen reader separately. Record the
+   device settings and restore any temporary overrides after the run.
+4. Record reference, revision, local changes, variant, role, scenario, state,
+   device, OS, build, Metro source, width, height, density, font scale, evidence
+   path and approved deviations with sources. For each discrepancy record
+   expectation, observation, impact, status and responsible author. Distinguish
+   approved adaptations, defects and decisions needed. Leave missing evidence open.
+5. Independent reviewers report findings. The responsible author corrects
+   defects and repeats the ADB capture, `view_image` inspection and comparison
+   for the same scenario and affected shared states. Preserve the criteria.
+   Functional tests cannot substitute for native verification or either owner
+   approval.
+
+### Production screen acceptance
 
 For each migrated screen:
 
@@ -653,16 +745,15 @@ For each migrated screen:
    disabled/busy, long text, keyboard, font scale 1.5, narrow viewport, and real
    returned statuses/data. Record device/OS, viewport or orientation, font
    scale, states, and comparison screenshots.
-6. Obtain explicit user visual approval. Only after approval may the mobile
-   agent create and push that screen's feature-branch commit. Then proceed to
-   the next screen.
+6. Obtain explicit owner approval of the integrated screen. The owner then
+   commits and pushes the screen integration before the next screen.
 
 Android is the currently available visual-validation platform. Lack of iOS
 review must be recorded for every affected gate until iOS is available; it is
 not evidence of iOS approval.
 
-The phase is accepted when all screens in the full scope use the approved
-reference-driven visual language and have visibly reconsidered composition and
+Milestone 8.1 is accepted when all screens in its scope use the approved
+screen-specific visual language and have visibly reconsidered composition and
 hierarchy, not merely tokens; shared semantic tokens/components do not create
 scattered raw visual constants; every existing role action remains reachable;
 status and null/money/time contracts above hold; each screen has independent

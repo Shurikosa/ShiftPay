@@ -369,24 +369,19 @@ Follow-up mobile tasks:
 
 ## Milestone 8.1: Mobile UI Design System and Screen Migration
 
-This is a global reference-driven redesign of the complete mobile MVP.
-`docs/DesignExample.png` is the approved visual-language and composition
-reference for every screen, while canonical Markdown remains authoritative for
-routes, data, permissions, calculations, and behavior. A migration is not
-accepted when it merely applies new colors, fonts, spacing, or radii to the old
-composition and information hierarchy without a documented screen-specific
-reason.
-
-The bitmap remains unchanged. Its style and composition apply, but the newer
-Markdown decision overrides two literal details: the second FOREMAN tile is
-`My shift history`, not `Company Settings`, and timezone appears in Settings,
-not on the dashboard.
+This milestone records the earlier redesign and its remaining acceptance
+checks. For new design work follow [Design in Code](#design-in-code).
+The original migration used `docs/DesignExample.png` as its reference.
+The current production composition is specified in `UI_DESIGN_SYSTEM.md` §8.
+The second FOREMAN tile is `My shift history`, Company Settings remains under
+Settings, and timezone appears in Settings. Preserve the documented reason
+for any unchanged composition or hierarchy.
 
 The frozen mobile commit `ec75bbd` is not visually approved and must not be
 used as acceptance evidence. Its correct behavior/accessibility work may be
 retained and evolved after the canonical docs gate passes.
 
-Required phase order:
+Original phase order for Milestone 8.1:
 
 1. Complete this canonical UI documentation update, including the new
    navigation/dashboard/profile contract.
@@ -410,11 +405,11 @@ Required phase order:
 The user-owned documentation commit/push checkpoint is a workflow gate, not an
 agent task. Mobile implementation must not start before that gate passes.
 
-Common contract for every mobile task:
+Common contract for Milestone 8.1:
 
 - Sources: canonical `docs/UI_DESIGN_SYSTEM.md`, `docs/MOBILE_UX.md`,
   `docs/SPEC.md`, relevant `docs/API.md` sections, current implementation/tests,
-  and `docs/DesignExample.png` for approved visual language and composition.
+  and the applicable screen reference in `docs/UI_DESIGN_SYSTEM.md`.
 - Scope: mobile work implements the documented role shell, profile client/UI,
   and presentation interactions in `mobile/` after the separate backend API
   gate. It does not independently change backend contracts, permissions, pay
@@ -422,7 +417,7 @@ Common contract for every mobile task:
   required, report `docs change required` or `backend change required`.
 - Boundaries: keep React Navigation native stacks, WORKER/FOREMAN gates,
   existing routes/back/transitions, and Company Settings -> Pay Rules nesting.
-  Add the documented four bottom tabs and both-role visible Settings button;
+  Keep the documented four bottom tabs and both-role visible Settings button;
   do not infer an independent hamburger, legal route, fabricated data, client
   pay calculation, substituted currency label, or missing-as-zero behavior.
 - Visual contract: use the light cool canvas, slate type, teal/emerald accents,
@@ -446,8 +441,7 @@ Per-screen acceptance gate, in order:
    font-scale-1.5, narrow-viewport, and real-returned-status/data state; record
    device/OS, viewport/orientation, font scale, and comparison screenshots.
 5. Obtain explicit user visual approval.
-6. Only then create and push that screen's feature-branch commit and begin the
-   next screen.
+6. The owner commits and pushes the approved screen before the next screen.
 
 Android is the current visual-validation platform. Record iOS as unavailable
 for each affected gate until the platform is available; Android approval does
@@ -643,7 +637,7 @@ Shared visual-foundation correction, before screens:
 - [ ] Record explicit user approval of the exact Login hero visual. The asset
   is integrated, but the available handoff does not establish this approval.
 
-Screen migrations, strictly sequential:
+Milestone 8.1 screen migration order and remaining checks:
 Отже, враження зі стосунку таке, що все працює добре, усі функції працюють, але перед релізом треба ще дещо поправити. Перше, коли користувач бачить сторінку логіна, в нас немає функції Forgot Password. Тобто, якщо клієнт забув пароль, він ніяк не може його відновити. Треба додати цю функцію.
 - [x] Login (`LoginScreen.tsx`, route `Login`) — build the compact brand,
   `Welcome back`, product sentence, bundled hero, overlapping elevated form,
@@ -666,7 +660,7 @@ Screen migrations, strictly sequential:
   preserve exact validation, optional defaults, create/refresh behavior, role
   gate, and visible Settings open/return with retained form state
 
-Separately gated navigation/profile stages, strictly sequential:
+Milestone 8.1 navigation/profile stages and sequential acceptance gates:
 
 - [x] Stage A implementation — Own Settings for both roles: expose a visible button labelled
   `Settings` from `JoinCompany`, `CreateCompany`, and the joined role flows;
@@ -809,6 +803,93 @@ Final integration:
   Shifts/Details/CLOSED Summary coverage, exact WORKER Details narrow/font-scale
   coverage, keyboard/safe-area evidence, device/OS/Expo metadata, and iOS
   unavailability before declaring the redesign accepted.
+
+## Design in Code
+
+This sequence governs the new cycle. Start with Worker Dashboard. Milestone
+8.1 retains its existing implementation history, approvals and open checks.
+Use the existing bottom shell for the Dashboard experiment. Keep separate
+Shifts and More acceptance before the outstanding shell acceptance.
+
+QA-01–03 in the Mobile worktree are deferred. They do not block prototype
+preparation. Keep tab labels readable, wrap at word boundaries without
+splitting words, and verify WCAG AA contrast in the new design.
+
+### 1. Design environment
+
+- [x] Confirm `/home/oleksandr/Projects/design` on `feature/ui-prototype`
+  at `65b4300` with the five project Skills listed in `AGENTS.md`.
+- [ ] Obtain independent read-only review of the Design in Code rules,
+  resolve findings and repeat until `NO FINDINGS`. Owner integrates the
+  reviewed canonical docs before prototype work.
+- [ ] Architect assigns the scoped experiment. Designer checks root main docs,
+  worktree revision, local changes, Expo and React Native versions, lockfile,
+  shared dependencies, Metro configuration, CLI flags and port 8082. Record
+  the experiment under [DOCS_POLICY.md](DOCS_POLICY.md#design-in-code).
+
+### 2. Minimal Expo Prototype
+
+- [ ] Follow the [planned architecture](ARCHITECTURE.md#design-in-code-prototype-planned).
+  Start `npm run prototype` from design/mobile. Show one shared component with
+  a visible local action and Reset in Android Expo Go. Verify Metro access to
+  `mobile/src`, one React instance, Fast Refresh and independence from the API.
+- [ ] Inspect production module dependencies, source map and Android export
+  assets in a temporary directory. Resolve isolation issues before proceeding.
+
+### 3. Design Gallery and Design System Playground
+
+- [ ] Add role, screen and typed scenario selection, full-screen preview,
+  local transitions, Back and Reset. Identify incomplete transitions.
+- [ ] Expose the same components, colors, typography and states in the
+  Playground. Check shared changes against affected screens.
+
+### 4. Worker Dashboard Prototype
+
+- [ ] Build A3 Current API and A3 Demo with identical synthetic history.
+  Label independent weekly Mock Data “Демо-дані”. Preserve all actions and
+  states in [Worker UX](MOBILE_UX.md#workerdashboardscreen). Record the
+  proposed alternative to three tiles and actual visible shift counts.
+
+### 5. Design Fidelity Review and prototype approval
+
+- [ ] Designer compares both variants against A3 and baseline following
+  [Design Fidelity Review](UI_DESIGN_SYSTEM.md#design-fidelity-review).
+  Correct discrepancies and repeat with fresh ADB evidence.
+- [ ] Obtain the owner's explicit visual and interaction approval for a
+  specific variant and revision. Record accepted deviations, the decision
+  on the two-shift target and any demo-only features separately.
+
+### 6. Screen specification and independent docs review
+
+- [ ] Docs updates the affected canonical requirements, including `SPEC.md`
+  §4.5 if the owner approves a different layout. Identify the API-supported
+  composition. Weekly metrics require separate owner approval, business
+  requirements and a contract through Docs → Backend → Mobile.
+- [ ] Independent reviewer checks the specification against the approved
+  prototype, behavior and API. Docs resolves findings and repeats review
+  until `NO FINDINGS`. Owner integrates the reviewed docs.
+
+### 7. Component handoff and Mobile integration
+
+- [ ] Owner transfers the approved UI-only commit by SHA. Verify the
+  portable components, types, tokens and tests without prototype files.
+- [ ] Mobile connects the shared view to the existing screen with real data,
+  actions, role checks and async safeguards. Run typecheck, lint, focused
+  tests, relevant regressions and `git diff --check`. Recheck isolation.
+
+### 8. Independent code review and Visual QA
+
+- [ ] QA reviews the integrated code read-only. Mobile corrects findings.
+  Repeat until `NO FINDINGS`.
+- [ ] Compare the integrated screen with the approved prototype on Android
+  using matching states. Verify accessibility and affected shared states.
+  Repeat checks after corrections. Record unavailable platforms separately.
+
+### 9. Final owner acceptance
+
+- [ ] Obtain explicit owner acceptance of the integrated screen and
+  interactions with the review results and native evidence. The owner
+  commits, pushes and merges the accepted integration.
 
 ## Milestone 9: Infrastructure
 

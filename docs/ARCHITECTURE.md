@@ -938,7 +938,7 @@ Mobile Presentation Architecture
 
 The presentation dependency direction is:
 
-theme tokens -> shared semantic components -> screens
+production screen or prototype adapter -> shared view -> components and theme tokens
 
 Typed API clients, auth/data contexts, and navigation types remain outside that
 visual dependency chain. Screens compose them; shared presentation components
@@ -952,9 +952,8 @@ must not call backend endpoints, own authorization, or duplicate domain logic.
   `StateMessage`, `SegmentedControl`, shift-card, and payout-card components.
   Current canonical shared patterns also include `ScreenHeader`, `Card`,
   `AppIcon`, `SectionHeader`, `ActionTile`, `IdentityHeader`, `CompanySummary`,
-  `Metric`, `SettingGroup`, `EmptyState`, and `Feedback`. This is not a closed
-  component inventory: `docs/UI_DESIGN_SYSTEM.md` is the authoritative
-  component contract and source for the current shared-pattern set.
+  `Metric`, `SettingGroup`, `EmptyState`, `Feedback`, `InfoButton`, and
+  `InfoBottomSheet`. See `docs/UI_DESIGN_SYSTEM.md` for the component contracts.
 - Add or evolve a presentation abstraction only when a pattern genuinely
   repeats and the abstraction removes screen-level duplication. Presentation
   components do not fetch data, implement domain validation or calculations,
@@ -976,7 +975,7 @@ must not call backend endpoints, own authorization, or duplicate domain logic.
   where available, or authenticated current-company timezone for its records.
   If neither is available, device timezone is an explicit display fallback
   only and never policy-boundary authority.
-- The planned WORKER and FOREMAN shell provides bottom navigation for
+- The WORKER and FOREMAN shell provides bottom navigation for
   Dashboard, Shifts, Payroll, and More around the existing role-gated flows.
   Each dashboard reads its role `/page` endpoint with `limit=5`; each Shifts
   destination reads the same role `/page` endpoint with `limit=20` and appends
@@ -1018,51 +1017,72 @@ Do not call fetch directly from screen components.
 
 Screen Inventory and Navigation Boundary
 
-Native-stack route screens are registered in `AppNavigator.tsx` through the
-typed auth, worker, or foreman stack parameter lists. They are named navigation
-destinations and participate in the applicable stack's route history,
-transitions, and back behavior:
+The production `AppNavigator.tsx` uses typed React Navigation native stacks
+and role-specific bottom tabs. The auth stack contains Login, Register,
+registration verification and Forgot password. The root session decision
+renders Restore Session or Unsupported Role as needed. Company gates use
+JoinCompany or CreateCompany with access to Own Settings.
 
-- `LoginScreen`
-- `RegisterScreen`
-- `WorkerDashboardScreen`
-- `JoinShiftScreen`
-- `MyShiftHistoryScreen`
-- `WorkerPayrollScreen`
-- `WorkerShiftDetailsScreen`
-- `ForemanDashboardScreen`
-- `ForemanCompanySettingsScreen`
-- `ForemanPayRulesScreen`
-- `CreateShiftScreen`
-- `ForemanPayrollRequestsScreen`
-- `ForemanShiftDetailsScreen`
-- `ShiftSummaryScreen`
+- WORKER tabs host Worker Dashboard, My Shift History, Worker Payroll and
+  empty More. Join Shift, Worker Shift Details and Own Settings use the stack.
+- FOREMAN tabs host Foreman Dashboard, managed Shifts, Foreman Payroll
+  Requests and empty More. Create Shift, Foreman Shift Details, Shift Summary,
+  Own Settings, Company Settings and Pay Rules use the stack.
+- WORKER Shifts uses `GET /api/v1/me/shifts/page`, FOREMAN Shifts uses
+  `GET /api/v1/me/managed-shifts/page`. Preserve the legacy array endpoints
+  for compatibility.
 
-Conditional gate/state screens are rendered directly by the root session or
-role decision in `AppNavigator.tsx`; they are not registered stack routes and
-must not be treated as independently navigable destinations:
+The original integration order requires separate Shifts and More acceptance
+before the shared shell. Track the outstanding checks in [Milestone 8.1](TASKS.md#milestone-81-mobile-ui-design-system-and-screen-migration).
+The shell is implemented. Complete its device and owner checks after the
+individual gates. A Dashboard experiment uses the existing navigation contract.
+See [MOBILE_UX.md](MOBILE_UX.md) for behavior and
+[UI_DESIGN_SYSTEM.md](UI_DESIGN_SYSTEM.md) for composition.
 
-- `RestoreSessionScreen` while stored session state is resolved
-- `UnsupportedRoleScreen` when the authenticated role has no mobile MVP flow
-- `JoinCompanyScreen` when a WORKER has no company
-- `CreateCompanyScreen` when a FOREMAN has no company
+### Design in Code prototype (planned)
 
-This inventory records the currently implemented navigation structure. The
-planned bottom navigation adds a role-specific Shifts destination, an empty
-More destination, and own Settings for both supported roles. The current
-`MyShiftHistory` can serve the WORKER Shifts view; FOREMAN Shifts must use
-`GET /api/v1/me/managed-shifts/page`, never personal attendance history. The
-WORKER destination uses `GET /api/v1/me/shifts/page`; the two endpoints without
-`/page` remain unchanged compatibility contracts for the installed mobile. The
-implementation may choose stack/tab composition without changing the role or
-data contract. This inventory is not an independent screen backlog or UX scope.
-WORKER Shifts and FOREMAN Shifts each pass separate code, device, and user
-acceptance gates before their shared bottom-shell integration; already accepted
-earlier screen migrations are not reopened by this sequencing correction.
-`docs/MOBILE_UX.md` and
-`docs/UI_DESIGN_SYSTEM.md` canonically own the exact screen UX, composition,
-state coverage, and migration scope so this architecture summary does not
-diverge from them.
+The design worktree and five project Skills exist. The prototype, launch
+script and checks below are pending. Start only after independent review and
+owner integration of the [process rules](DOCS_POLICY.md#design-in-code).
+
+- Use a nested Expo project in `mobile/prototype/` with its own `package.json`
+  (`main` points to `index.tsx`) and `app.json`. Its `index.tsx` calls
+  `registerRootComponent(PrototypeApp)`. Keep production `expo/AppEntry`
+  and `App.tsx` separate. The prototype runs without Spring Boot, PostgreSQL,
+  API requests, real login, session restore, `AuthProvider` or `AppNavigator`.
+- From `/home/oleksandr/Projects/design/mobile`, target `npm run prototype`
+  on port 8082. Proposed script: `expo start ./prototype --go --port 8082`.
+  Verify CLI support and port availability. Share `mobile/node_modules` in
+  that worktree. Check Metro access to `mobile/src`, matching React and React
+  Native resolution from both roots, one React instance in the graph, Android
+  Expo Go startup and Fast Refresh after a shared component edit. Keep any
+  necessary Metro adjustments local to the prototype.
+- Design Gallery selects WORKER or FOREMAN, screen and typed scenario. Support
+  full-screen preview, local actions and transitions, Android Back and Reset
+  to initial state. Mark unimplemented transitions explicitly. Design System
+  Playground is a Gallery section for isolated colors, typography, components
+  and states using the same implementations as the screens.
+- Keep typed Mock Data, scenarios and their adapters in `mobile/prototype/`.
+  Use synthetic values and check DTO-compatible fixtures against current types.
+  A prototype adapter and the production screen supply the same typed props
+  and callbacks to a shared presentation view in `mobile/src/`, starting with
+  `WorkerDashboardView`. The view imports no API, AuthContext, Gallery or
+  Mock Data. Production screens retain hooks, role checks, async coordination,
+  stale-response guards and API calls.
+- Forbid direct and indirect `src → prototype` dependencies, including
+  re-exports. Inspect the production entry's module graph, source map and
+  bundled assets in a local Android production export to a temporary directory.
+  Check resources explicitly because production `app.json` uses
+  `assetBundlePatterns: ["**/*"]`. Verify that no prototype modules, scenarios
+  or assets ship. Record evidence and outstanding checks without publishing.
+
+After owner approval of the prototype and independent review and integration
+of its screen specification, the owner transfers a separate commit by approved
+SHA. Include only required UI components, types, tokens and tests. Verify
+that this subset compiles independently. Gallery, Mock Data, adapters and
+prototype launch files stay in design. Mobile connects the transferred view
+to the existing screen. Follow [TASKS.md](TASKS.md#design-in-code) for
+independent review, device checks and final owner approval.
 
 8. Infrastructure
 
