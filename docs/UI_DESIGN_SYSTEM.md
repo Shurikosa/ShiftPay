@@ -1,14 +1,14 @@
 # ShiftPay Mobile UI Design System
 
-Version: 2.2 · 28 December 2026
+Version: 2.3 · 30 December 2026
 
 This document is the canonical visual and interaction specification for the
-ShiftPay React Native / Expo application. Product behavior remains defined by
+Evour React Native / Expo application. Product behavior remains defined by
 `SPEC.md`, HTTP contracts by `API.md`, mobile flows by `MOBILE_UX.md`, and the
 implementation sequence by `TASKS.md`.
 
 - **Visual direction.** [A3 Soft Teal](Evour_%20м’який%20смарагдовий%20і%20бірюзовий%20інтерфейси.png)
-  (right panel) is approved for ShiftPay. Use its soft teal header, light
+  (right panel) is approved for Evour. Use its soft teal header, light
   action and list surfaces, compact rows and pastel status labels as a guide.
   [DesignExample.png](DesignExample.png) is the historical ShiftPay reference
   for the compact profile, photographic Login, semantic icons, pastel statuses
@@ -69,14 +69,23 @@ The Login hero has its own visual approval gate in §8.
 
 ## 2. Product direction
 
-ShiftPay should feel calm, reliable, modern, and quick to scan during a shift.
+Evour should feel calm, reliable, modern, and quick to scan during a shift.
 The current production baseline uses a light cool canvas, dark slate type,
 teal/emerald accents, rounded elevated or bordered surfaces and restrained
 semantic status colors. Put the current task and its result first. Keep audit
 detail and policy configuration in their existing dedicated views.
 
-The product name remains `ShiftPay`. Rebranding is deferred to a separate final
-stage and is not part of this migration.
+Use `Evour` as the mobile app name for both roles. Update `expo.name` in
+`mobile/app.json`, visible copy, localized strings, accessible names and
+hints throughout the app. Check Login, Register, Forgot password, email
+verification, session restore, unsupported role, both company gates, both
+dashboards, Payroll, Settings, Pay Rules and remaining screens and states.
+Keep repository names, technical identifiers, Expo slug and API contracts.
+
+The approved logo placement is the WORKER Dashboard header. Use the Evour
+mark beside the visible name. Hide the decorative mark from screen readers
+and announce the name once. Use Evour text in other existing brand slots.
+The Login photograph retains its separate approval gate.
 
 Design principles:
 
@@ -205,13 +214,13 @@ parallel abstractions:
 | Semantic role | Repository starting point | Required contract |
 | --- | --- | --- |
 | `AppScreen` | evolve `Screen` | Safe area, canvas, scroll/non-scroll, keyboard avoidance, reachable final action, configurable insets. |
-| `ScreenHeader` | new shared component | Role/context eyebrow, wrapping title, optional subtitle, back and named action; both company-onboarding gates and role dashboards expose a separate visible button labelled Settings. |
+| `ScreenHeader` | new shared component | Role/context eyebrow, wrapping title, optional subtitle, back and named action; both company gates and FOREMAN Dashboard expose a separate visible Settings button. WORKER uses the bottom action. |
 | `AppIcon` | shared icon wrapper | One icon family, semantic size/color, decorative-hidden support, labelled icon-only controls, no emoji. |
-| `Button` | evolve `Button` | Primary, secondary, text, destructive; loading, disabled, pressed, accessible state, stable label and minimum target. |
+| `Button` | evolve `Button` | Primary, secondary, text, destructive; loading, disabled, pressed, accessible state, stable label and minimum target. Show a contrasting keyboard focus outline without layout shift, clear it on blur and keep loading indicators opaque. |
 | `TextField` | evolve `FormField` | Persistent label, hint, field error, keyboard type, focus and optional trailing action; preserve input after rejection. |
 | `Card` | new primitive | Surface, border, radius, padding and optional press state; nested surface remains distinguishable. |
 | `SectionHeader` | new shared component where repeated | Wrapping section title, optional supporting text, and optional real named action such as View all. |
-| `ActionTile` | new dashboard primitive | Current production dashboards use a near-square three-across group, icon, wrapping destination label, pressed/disabled state; green primary tile and semantic secondary icon colors. |
+| `ActionTile` | new dashboard primitive | FOREMAN Dashboard uses a near-square three-across group, icon, wrapping destination label, pressed/disabled state; green primary tile and semantic secondary icon colors. |
 | `IdentityHeader` / `CompanySummary` | shared pattern where repeated | Real user/role identity and returned company context without fabricated metrics. |
 | `StatusBadge` | evolve `StatusBadge` | Domain-specific visible copy plus semantic tone; wraps and never relies on color alone. |
 | `Metric` | new component | Label, value, unit, explanation, pending and unavailable variants. |
@@ -253,23 +262,24 @@ company gates and detail transitions.
 | Session gate | `RestoreSessionScreen` while the stored session is resolved; it is not a new stack destination. |
 | Unauthenticated | `Login`, `Register`, registration email verification, and `ForgotPassword` email/code steps with visible Back to Login; verification and password reset create no session |
 | WORKER without company | role gate renders `JoinCompany` before the worker stack and exposes Settings; close/back from Settings returns to `JoinCompany` |
-| WORKER | Bottom `Dashboard` (`WorkerDashboard`), `Shifts` (full `MyShiftHistory`), `Payroll` (`WorkerPayroll`), empty `More`; separate visible Settings button; stack details `JoinShift` and `WorkerShiftDetails` |
+| WORKER | Bottom `Dashboard` (`WorkerDashboard`), `Shifts` (full `MyShiftHistory`), `Payroll` (`WorkerPayroll`), `Settings` action opens stack `OwnSettings` above the active tab; stack details `JoinShift` and `WorkerShiftDetails` |
 | FOREMAN without company | role gate renders `CreateCompany` before the foreman stack and exposes Settings; close/back from Settings returns to `CreateCompany` |
 | FOREMAN | Bottom `Dashboard` (`ForemanDashboard`), `Shifts` (full managed shifts), `Payroll` (`ForemanPayrollRequests`), empty `More`; separate visible Settings button; stack details `CreateShift`, `ForemanShiftDetails`, `ShiftSummary`, `ForemanCompanySettings` -> `ForemanPayRules` |
 | ADMIN/unsupported role | no mobile MVP flow; render `UnsupportedRoleScreen`, which is not a new product route |
 
-The role shell has four bottom destinations. WORKER Dashboard and Shifts use
+Each role has four bottom controls. WORKER Dashboard and Shifts use
 `GET /api/v1/me/shifts/page` with `limit=5` and `limit=20` respectively;
 FOREMAN Dashboard and Shifts use `GET /api/v1/me/managed-shifts/page` with the
 same limits. Each full Shifts view appends older pages only through visible
 `Load more`. The endpoints without `/page` remain unchanged JSON arrays solely
 for the installed mobile during the backend-first compatibility interval and
 are not used by the new dashboards or Shifts flows. Payroll uses the existing role-specific screen.
-More is selectable with an empty content area and no message or feature.
-Settings is a visible button labelled `Settings` outside More for both roles,
-including before company onboarding completes. Both roles edit only their own
-name, email, and password. FOREMAN reaches Company Settings with Pay Rules
-nested there only after company creation. The hamburger mark in the image does
+FOREMAN More is selectable with an empty content area and no message or feature.
+WORKER Settings replaces More. Keep the active tab selected. Clear the
+outline after touch and restore keyboard or TalkBack focus to Settings on
+Back. Both company gates retain a visible Settings button. Both roles edit
+only their own name, email, and password. FOREMAN reaches Company Settings
+with Pay Rules nested there only after company creation. The hamburger mark in the image does
 not specify an independent destination.
 
 Nested screens provide a visible, named Back control and preserve Android
@@ -398,21 +408,21 @@ functional invariants in `MOBILE_UX.md`.
 
 | Screen/component (route where applicable) | Current production composition |
 | --- | --- |
-| `LoginScreen` (`Login`) | Compact ShiftPay brand area; large `Welcome back` title and product sentence; separately approved construction hero; elevated form card that visually overlaps/layers with the hero; icon-supported email/password fields; visible password action; primary Log in; visible Forgot password; `or` separator; secondary Create account. |
+| `LoginScreen` (`Login`) | Compact Evour brand area; large `Welcome back` title and product sentence; separately approved construction hero; elevated form card that visually overlaps/layers with the hero; icon-supported email/password fields; visible password action; primary Log in; visible Forgot password; `or` separator; secondary Create account. |
 | `ForgotPassword` | Shared branded auth shell; elevated email request form, then code/new-password form; visible Back, resend countdown, accessible errors and busy state, and explicit return to Login after success. |
 | `RegisterScreen` (`Register`) | Shared branded auth/onboarding shell, concise intro, elevated form surface, grouped identity/account/role fields, clear duplicate-email feedback, and primary/secondary action hierarchy. After registration, a matching code-entry surface shows the destination address, conditional resend guidance, local countdown, validation and success return to Login. The countdown does not imply delivery; fifth-attempt exhaustion offers resend without a `Retry-After` countdown. |
 | `RestoreSessionScreen` | Branded system-state shell with compact identity, intentional protected-session loading/progress feedback, legacy unprotected-token deletion/forced-login handling, protected-storage failure without fallback, and no blank transitional canvas. |
 | `UnsupportedRoleScreen` | Branded system-state shell, clear unsupported-role explanation, and only the existing recovery/logout action. |
 | `JoinCompanyScreen` (company gate) | Branded onboarding shell, clear worker/company intro, elevated join-code form surface, supporting explanation, one prominent join action, and a visible Settings button that returns here without clearing input. |
 | `CreateCompanyScreen` (company gate) | Branded onboarding shell, clear foreman/company intro, elevated grouped company/currency/default-rate form, explanatory copy, prominent create action, and a visible Settings button that returns here without clearing input. |
-| `WorkerDashboardScreen` (`WorkerDashboard`) | Identity/WORKER header with Settings, returned company summary, one three-across near-square group of tiles (green Join shift; secondary My shift history and Payroll), latest five from `GET /api/v1/me/shifts/page?limit=5`, View all, and expandable shift cards with separate real status dimensions. |
+| `WorkerDashboardScreen` (`WorkerDashboard`) | Approved A3 Demo header with Evour logo, right-aligned profile, company and weekly summary. One primary Join shift action, latest five from `GET /api/v1/me/shifts/page?limit=5`, View all, expandable rows and separate Full view. |
 | `JoinShiftScreen` (`JoinShift`) | Strong header, elevated join-code card, concise eligibility/help copy, reference-like primary action, and clear feedback surface. |
 | `MyShiftHistoryScreen` (`MyShiftHistory`; WORKER Shifts) | `GET /api/v1/me/shifts/page?limit=20`, then Load more; strong header, no search/date filter, and compact expandable cards with visible Full view and separate date/duration/amount/status. |
 | `WorkerPayrollScreen` (`WorkerPayroll`) | Strong header; surfaced selection context; selectable payable-work cards; backend-preview metrics in a distinct summary card; primary request action; segmented request history; compact status-aware request cards. |
 | `WorkerShiftDetailsScreen` (`WorkerShiftDetails`) | Strong header; primary shift/attendance/payment status summary; grouped timing, work, and pay cards; returned metrics and breakdown; contextual pause action with clear primary/secondary state. |
 | `ForemanDashboardScreen` (`ForemanDashboard`) | Identity/FOREMAN header with Settings, returned company/join-code summary, one three-across near-square group of tiles (green Create shift; secondary My shift history and Payroll), latest five from `GET /api/v1/me/managed-shifts/page?limit=5`, View all, and expandable managed-shift cards. |
-| WORKER/FOREMAN bottom shell | Separate WORKER Shifts, FOREMAN Shifts and empty More gates precede shell acceptance; Dashboard, full role-specific Shifts, existing role Payroll, and empty selectable More, with accessible selected state and safe-area behavior. |
-| Empty More | A separately accepted selectable destination with no message, action, or promised feature. |
+| WORKER/FOREMAN bottom shell | Dashboard, role-specific Shifts, Payroll and WORKER Settings or FOREMAN empty More. Preserve accessible selection and safe areas. Milestone 8.1 retains its separate Shifts and empty More gates before shell acceptance. |
+| Empty More | FOREMAN retains the selectable empty destination without a message, action or promised feature. |
 | FOREMAN Shifts | `GET /api/v1/me/managed-shifts/page?limit=20`, then Load more; backend order, expandable returned details, visible Full view, and all real loading/empty/error/status states. |
 | Own Settings for both roles | Exactly own name, email, and password edit areas plus applicable read-only company timezone; available during onboarding; FOREMAN links to Company Settings and Pay Rules only after company creation. |
 | `CreateShiftScreen` (`CreateShift`) | Strong header, grouped shift/rate form cards with explanations, visible returned company/currency context, and keyboard-safe primary create action. |
@@ -483,48 +493,85 @@ screen. They must not fabricate values or imply unsupported navigation.
 
 ### Worker dashboard
 
-- Show role/name/company context, Join shift, My shift history, Payroll, recent
-  shift details, refresh/retry, and logout.
-- Arrange Join shift, My shift history, and Payroll as three near-square tiles
-  across the available width, with a separate visible Settings button. Show at
-  most five latest personal shifts in backend order and View all to the
-  20-at-a-time full history. The card chevron expands only the returned fields
-  enumerated in `MOBILE_UX.md`; a separate visible `Full view` action opens the
-  detail screen.
-- Make a returned active status clear within the backend-ordered list and
-  separate shift, attendance, payment,
-  and pause state. Preserve no-company and no-shifts actions.
+The owner approved **A3 Demo**. Independent prototype review returned
+`NO FINDINGS`. The reference is `feature/ui-prototype` at
+`2e6b3f446a84fd2ccf8a5665611fe77df607bf06` plus the nine local files
+verified by `source.sha256`. The base commit contains Gallery and Playground.
+The approved screen includes the local 550 ms revision. Evidence paths
+relative to `/home/oleksandr/Projects/design/.ui-screenshots/`:
 
-#### First Design in Code experiment: Worker Dashboard
+- `20261230-2e6b3f4-a3-motion/owner-header.png` and `owner-narrow.png`
+  establish the standard (411.43 × 891.43 dp at 1.0) and narrow (308.57 dp at 1.5)
+  layouts. Use the later evidence for motion.
+- `20261230-2e6b3f4-a3-motion-550/report.md` and `source.sha256`
+  establish motion and the exact local source revision. Only
+  `WorkerDashboardShift.tsx` changed between these two manifests.
 
-Compare both variants with the same synthetic shift history, identity,
-company, ordering and screen state. Record the current three-tile requirement
-in `SPEC.md` §4.5 and the proposed change in the experiment. Explore a single
-prominent Join shift action for code entry with compact secondary transitions
-to My shift history and Payroll. Check their usefulness alongside the tabs.
+**Approved composition**
 
-- **A3 Current API** uses only fields available from `GET /api/v1/users/me`
-  and `GET /api/v1/me/shifts/page?limit=5`. Adapt the header to available
-  content and document the proposed layout for comparison.
-- **A3 Demo** adds a weekly block with a visible “Демо-дані” label. Supply
-  worked hours, earnings and unpaid amounts as independent Mock Data.
-  The newest five records cannot establish a full week. Never derive these
-  figures from the list or add them to production DTOs. Display approval
-  does not settle financial semantics or authorize an API. Production needs
-  a separate owner decision, business requirements and contract.
+- Use a soft teal header with the Evour mark and name at left. Right-align
+  the worker name, role and company. Stack the profile below the wordmark
+  when space is limited. Exclude Expo Go overlays and their reserved space.
+- Show the returned local date range beside This week, followed by prominent
+  Earnings, then Worked and Unpaid. Use a named ⓘ button to open an
+  `InfoBottomSheet` explaining that Unpaid includes `PAYMENT_REQUESTED`
+  and that the entire shift counts in the week of its end. Follow the
+  [accessibility and dismissal rules](#progressive-disclosure) and the
+  formatting and fallback rules in
+  [MOBILE_UX.md](MOBILE_UX.md#weekly-summary-states). The demo badge
+  “Демо-дані”, sample figures and fixed currency prefix belong to prototype.
+- On focus and pull to refresh, request both the summary and recent shifts.
+  Each first load blocks only its section. Show errors and Retry locally.
+  Retry repeats only that section's request. Keep available history, Join
+  shift, View all, navigation and logout usable.
+- Use one prominent Join shift button for code entry. Follow it with Current
+  and recent shifts and View all. Keep Shifts and Payroll in the bottom bar
+  without duplicate shortcuts. Use Dashboard, Shifts, Payroll and Settings
+  in that order. Preserve refresh, retry, logout and no-company access.
+  Keep QR, Home and Profile outside the dashboard.
+- Separate rows with dividers. Show available hours and salary before
+  expansion. Preserve historical labels, null versus zero, distinct statuses
+  and non-payable states. Keep an accessible chevron and separate Full view.
+  Use 550 ms in both directions with `Easing.out(Easing.quad)` and measured
+  content height. Move subsequent rows with the details. With reduced
+  motion, update immediately. Hide collapsed details from interaction and
+  accessibility. Rapid reversal on Android remains open for Visual QA.
 
-Keep ShiftPay, role, identity, company, a separate visible Settings button,
-View all, inline chevron, separate Full view, refresh/retry, logout and all
-four tabs (Dashboard, Shifts, Payroll, More). Preserve company gating, empty
-actions, backend order and distinct shift, attendance, pause and payment
-states. Show returned hours and amounts without expanding, respecting null,
-zero, historical currency and non-payable rows. Do not add QR, Home, Profile
-or other features from the concept. See [Worker UX](MOBILE_UX.md#workerdashboardscreen).
+#### Production scenario: last five shifts
 
-Two complete shifts before scrolling on a standard screen are a proposed
-criterion. Record the actual count and viewport for each variant. A lower
-count alone is not a defect until the owner explicitly approves the target
-for that screen and scenario. Then apply the approved criterion.
+Reproduce Gallery's “Останні п’ять змін” from
+`mobile/prototype/dashboard/fixtures.ts` in design using the integrated app
+and test data. Use Android at 411.43 × 891.43 dp, font scale 1.0 and English.
+Sign in as John Walker (WORKER) at Ohio Stripe. Use `Europe/Berlin` and
+`weekStartsOn: MONDAY`. Set the test server clock to 26 December 2026 at
+12:00 local time or move the records to the corresponding days of the
+current test week. Preserve the local times and descending `joinedAt` order.
+
+Return these five records from `GET /api/v1/me/shifts/page?limit=5` in order.
+Use the Gallery titles with the Ohio Stripe suffix. All labels are EUR.
+
+| Attendance ID | Local day and time | Shift | Attendance | Payment | Breakdown | Worked | Salary |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 504 | Friday 09:00–17:00 | CLOSED | APPROVED | UNPAID | COMPLETE | 480 min | 160.00 EUR |
+| 503 | Thursday 09:00–16:00 | CLOSED | APPROVED | PAID | UNAVAILABLE | 420 min | 140.00 EUR |
+| 502 | Wednesday 10:00 | OPEN | JOINED | UNPAID | Absent | null | null |
+| 501 | Tuesday 10:00 | CANCELLED | JOINED | UNPAID | Absent | null | null |
+| 500 | Monday 08:00–08:02 | DISCARDED | APPROVED | UNPAID | Absent | null | null |
+
+Show Salary pending for 502. Show Not payable for 501 and 500 and suppress
+their payment badges. There are no other eligible records that week.
+`GET /api/v1/me/weekly-summary` returns 900 minutes, Earnings 300.00 EUR
+and Unpaid 160.00 EUR, with one known currency and no unknown currency.
+Show 15 hours of work and the dates beside This week (21–27 December 2026
+for the fixed clock). Keep ⓘ visible and omit the demo marker.
+
+Capture the top of the list with all rows collapsed after both requests
+succeed, with no error, warning or refresh in progress. At least two complete
+collapsed shifts (504 and 503) must fit above the bottom bar before scrolling,
+including all badges, values and actions, especially the chevron and Full view.
+Record the viewport and count. Fewer than two complete rows fail this check.
+For all other states and screen sizes, verify readability, word wrapping,
+accessibility of every action and scrolling without a row quota.
 
 ### Shift history
 
@@ -629,7 +676,7 @@ for that screen and scenario. Then apply the approved criterion.
   instead of being clipped or placed behind the keyboard.
 - Long person/company/site/currency/rule names wrap. Do not use fixed heights
   that fail under localization or font scaling.
-- For the current production tile layout, keep three tiles in a left-to-right
+- For FOREMAN Dashboard, keep three tiles in a left-to-right
   group with flexible width and growing height. Do not clip labels at 1.5.
   Bottom tabs and card chevrons have at least 44 x 44 touch targets and proper
   selected/expanded accessibility state. Keep tab labels readable and wrap
@@ -647,9 +694,11 @@ approval, including when it reuses shared components.
 
 ### Milestone 8.1 sequence and outstanding acceptance
 
-The earlier migration began with a shared foundation correction. Its
-screen sequence below records the original scope and open gates. Refer to
-`TASKS.md` for completion status.
+Use the historical requirements at `af205fb` for all outstanding Milestone
+8.1 acceptance checks. Keep previous approvals and open gates. Verify the
+changed Evour surfaces under [Design in Code stages 7–9](TASKS.md#7-backend-component-handoff-and-mobile-integration).
+The earlier migration began with a shared foundation correction. Its screen
+sequence below records the original scope. See `TASKS.md` for completion status.
 
 1. `LoginScreen` after separate approval of `login-hero.png`.
 2. `RegisterScreen`.
@@ -708,11 +757,13 @@ composition and approval gate.
    dimensions, then open it with `view_image`. Use a unique ignored
    `.ui-screenshots/<run-id>/` path. Keep baselines and prior iterations.
    Start Gallery from Reset and capture full screen without Gallery controls.
-   Retain the demo label. Use comparable test data in the app.
+   Retain the demo label in prototype only. Use comparable test data in the app.
 3. Compare hierarchy, actions, complete records before scrolling, proportions,
    type, spacing, statuses, colors and navigation. Account for data differences,
-   system bars and Expo Go overlays. For Dashboard check about 411 dp at 1.0,
-   320 dp at 1.5 and 308.57 dp at 1.5. Cover both roles for shared changes.
+   system bars and Expo Go overlays. Verify the two-row criterion only in
+   the [last five shifts scenario](#production-scenario-last-five-shifts).
+   Check narrow widths of 320 dp
+   and 308.57 dp at 1.5. Cover both roles for shared changes.
    Check touch targets, contrast and screen reader separately. Record the
    device settings and restore any temporary overrides after the run.
 4. Record reference, revision, local changes, variant, role, scenario, state,
@@ -752,7 +803,7 @@ Android is the currently available visual-validation platform. Lack of iOS
 review must be recorded for every affected gate until iOS is available; it is
 not evidence of iOS approval.
 
-Milestone 8.1 is accepted when all screens in its scope use the approved
+Milestone 8.1 is accepted when all screens in its `af205fb` scope use the approved
 screen-specific visual language and have visibly reconsidered composition and
 hierarchy, not merely tokens; shared semantic tokens/components do not create
 scattered raw visual constants; every existing role action remains reachable;
@@ -760,4 +811,5 @@ status and null/money/time contracts above hold; each screen has independent
 `NO FINDINGS` review and user visual approval; and final Android plus iOS when
 available (otherwise explicitly documented as unavailable) smoke review passes
 without backend, API, business-rule, permission, calculation, or data-model
-changes.
+changes. This restriction applies to Milestone 8.1. The approved weekly
+summary API follows Design in Code stages 7–9.

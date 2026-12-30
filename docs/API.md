@@ -2427,6 +2427,88 @@ Status: 200 OK
 
 Each `items` element has the complete same shape and conditional fields as the legacy endpoint; the shortened example does not remove `pauseState`, `payCalculation`, or any other documented item property. `hasMore` is true exactly when `nextCursor` is non-null. The oldest page returns `"nextCursor": null` and `"hasMore": false`.
 
+### Get my weekly summary
+
+`GET /api/v1/me/weekly-summary`
+
+The owner approved this contract and the business rules in
+[SPEC.md §4.6](SPEC.md#46-worker-dashboard-weekly-summary).
+Read-only, no body or query parameters. Require `Authorization: Bearer <token>`
+and role WORKER. Resolve worker and current company from authentication.
+The client cannot choose a worker, company, period or currency. Return
+`Cache-Control: no-store`. This read has no effect on attendance or payouts.
+
+**200 OK — WorkerWeeklySummaryResponse**
+
+```json
+{
+  "timeZone": "Europe/Berlin",
+  "weekStart": "2026-12-27T23:00:00Z",
+  "weekEndExclusive": "2027-01-03T23:00:00Z",
+  "workedMinutes": 887,
+  "amounts": [
+    { "currencyLabel": "EUR", "earnings": 256.75, "unpaid": 116.75 }
+  ],
+  "hasUnknownCurrency": false
+}
+```
+
+All fields are required. The server reads one consistent snapshot, using its
+current time, the company's IANA `timeZone` and active `weekStartsOn`. Return
+UTC instants for the inclusive local week start and exclusive next local week
+start. Select all own current-company CLOSED + APPROVED attendance with
+`actualEndTime` in that interval. No history cursor, page limit or payment
+filter applies. The existing history endpoints keep their contracts.
+
+- `workedMinutes` is the non-negative integer sum of stored minutes across
+  all eligible rows, or null if any are missing.
+- `amounts` contains one entry for each distinct non-null persisted shift
+  `currencyLabel`, in ascending Unicode code-point order. Preserve the exact
+  label. Each monetary field is a non-negative scale-2 JSON decimal or null.
+  Use exact decimal addition of stored `calculatedSalary` without rounding
+  again. `earnings` includes every payment state. `unpaid` includes only
+  `UNPAID` and `PAYMENT_REQUESTED`. A missing salary makes `earnings` null
+  and also makes `unpaid` null for either included status. A missing or
+  unrecognized payment status makes that group's `unpaid` null. A paid-only
+  group has `unpaid: 0.00`. Never use `payoutAmount` or rounded minutes.
+- `hasUnknownCurrency` is true if any eligible row has a null label. Include
+  its minutes but omit its money. A true flag requires an explicit warning
+  even when known labels exist. An empty week returns `workedMinutes: 0`,
+  `amounts: []`, `hasUnknownCurrency: false`. Zero results on eligible rows
+  retain their groups and numeric zero values.
+
+After the requested 116.75 EUR row in the example becomes PAID, only
+`unpaid` changes to `0.00`. A separate mixed-label example with incomplete
+data and an unknown historical label returns the following. A paid EUR row
+is complete. An `UNPAID` грн row lacks minutes and salary. A third row has
+no stored currency label.
+
+```json
+{
+  "timeZone": "Europe/Berlin",
+  "weekStart": "2026-12-27T23:00:00Z",
+  "weekEndExclusive": "2027-01-03T23:00:00Z",
+  "workedMinutes": null,
+  "amounts": [
+    { "currencyLabel": "EUR", "earnings": 140.00, "unpaid": 0.00 },
+    { "currencyLabel": "грн", "earnings": null, "unpaid": null }
+  ],
+  "hasUnknownCurrency": true
+}
+```
+
+**Errors.** Use the standard error envelope with `timestamp`, `status`,
+`error`, `message`, `path` and the indicated `code` where applicable. Return
+no totals on error.
+
+- 401 for missing, invalid, expired or revoked authentication. Preserve
+  `SESSION_REVOKED` handling. 403 for FOREMAN or ADMIN.
+- 409 `COMPANY_REQUIRED` for a WORKER without a company. 409
+  `PAY_POLICY_REQUIRED` if no current policy can be resolved.
+- 409 `WEEKLY_SUMMARY_UNAVAILABLE` if the company timezone or week start
+  is invalid or a scoped CLOSED + APPROVED record has no end instant.
+- 5xx for server failures. Do not return an empty week for a failed read.
+
 Get my managed shifts
 
 GET /api/v1/me/managed-shifts

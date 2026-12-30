@@ -8,7 +8,11 @@
 
 ## 1. Product Overview
 
-ShiftPay is an application for tracking work shifts, worked hours, and salary.
+ShiftPay tracks work shifts, worked hours and salary. The mobile app is named
+`Evour` for both roles across all screens and states, including sign-in,
+recovery, verification, onboarding and both dashboards. Use Evour in
+user-facing copy, accessible names and the Expo display name. Keep the
+ShiftPay repository name, technical identifiers and existing contracts.
 
 The main users are:
 
@@ -70,6 +74,7 @@ A worker can:
 - join without entering or selecting an hourly rate
 - leave or finish a shift if allowed
 - see own worked hours
+- see the current week’s worked time, earnings and unpaid earnings for the current company on Dashboard (§4.6)
 - see own salary calculation
 - see own premium pay breakdown after close
 - see shift history
@@ -128,15 +133,15 @@ New WORKER and FOREMAN registration reserves one normalized email per account, i
 
 ### 4.5 Mobile dashboard, navigation, and profile
 
-WORKER and FOREMAN each have bottom navigation with `Dashboard`, `Shifts`, `Payroll`, and `More`. `Shifts` opens the full role-specific paged list: personal worker attendance history from `GET /api/v1/me/shifts/page` for WORKER, and shifts owned and managed by the foreman from `GET /api/v1/me/managed-shifts/page` for FOREMAN. The legacy endpoints without `/page` remain unchanged arrays for installed-client compatibility and are not the new Shifts-screen pagination contract. `Payroll` opens the existing payroll screen for that role. `More` is selectable but currently has an empty content area, with no feature, message, or promised destination. A separate visible button labelled `Settings` is available to both roles and does not depend on More. It is not a hamburger icon or unnamed menu.
+Both roles have bottom navigation with `Dashboard`, `Shifts` and `Payroll`. `Shifts` opens the full role-specific paged list: personal worker attendance history from `GET /api/v1/me/shifts/page` for WORKER, and shifts owned and managed by the foreman from `GET /api/v1/me/managed-shifts/page` for FOREMAN. The legacy endpoints without `/page` remain unchanged arrays for installed-client compatibility and are not the new Shifts-screen pagination contract. `Payroll` opens the existing payroll screen for that role. WORKER has a fourth bottom action labelled `Settings` in place of More. It opens `OwnSettings` from the active tab without changing the selection. Close or Back returns to that tab. Restore keyboard and TalkBack focus to Settings on return. A touch alone leaves no persistent focus outline. FOREMAN retains selectable empty `More` with no message, action or promised destination and a separate visible `Settings` button on Dashboard.
 
 Settings remains reachable while the company gate is active: a WORKER can open it from `JoinCompany`, and a FOREMAN can open it from `CreateCompany`. Closing or navigating back from Settings returns to that same onboarding screen without joining or creating a company; retained onboarding form state must not be discarded merely because Settings was opened. Company Settings and Pay Rules remain unavailable until an authenticated FOREMAN actually has a company, and remain forbidden to WORKER.
 
-Each dashboard has three near-square action tiles in one left-to-right group: WORKER has green `Join shift`, `My shift history`, and `Payroll`; FOREMAN has green `Create shift`, `My shift history` (managed-shift history), and `Payroll`. Company Settings is no longer a foreman dashboard tile; it remains reachable through foreman Settings. On narrow screens and at larger font scales all labels and actions remain readable and reachable.
+The approved WORKER Dashboard uses A3 Demo as its screen reference. Show the Evour mark and name, right-aligned worker profile and company, a backend weekly summary and one primary `Join shift` action for code entry. Follow it with recent shifts and `View all`. History and payroll remain available through `Shifts` and `Payroll` without separate dashboard shortcuts. Preserve refresh, retry and logout. FOREMAN retains three near-square tiles in one row: green `Create shift`, `My shift history` (managed shifts) and `Payroll`. Company Settings remains under foreman Settings. Keep all labels and actions readable and reachable on narrow screens and at larger font scales.
 
 Dashboard recent shifts request and show at most the five newest entries through new page endpoints. `View all` opens the corresponding full Shifts list, which initially requests 20 entries and offers `Load more` while the backend returns a continuation cursor. Worker history remains ordered by `joinedAt` descending, then `attendanceId` descending; managed shifts by `createdAt` descending, then shift id descending. Cursor continuation preserves this order and access to older records. Search and filters, including searching/filtering by date, are deferred. The existing array-returning `GET /api/v1/me/shifts` and `GET /api/v1/me/managed-shifts` contracts remain unchanged during backend-first rollout so the current mobile works until it adopts `GET /api/v1/me/shifts/page` and `GET /api/v1/me/managed-shifts/page`.
 
-On both dashboard and full history, a card chevron expands or collapses details inline. A separate visible `Full view` action (localized as `Повний перегляд` where Ukrainian copy is used) opens the existing role-specific detail screen. Worker expansion may display only the already-returned company name, location, shift/attendance/payment statuses, actual start/end, payable start, break/pause/worked minutes, active pause state, hourly-rate snapshot, calculated salary, and persisted currency label when each is present. Managed-shift expansion may display only the returned company name, location, status, join code, actual start/end, default break, worker default rate, owner-foreman rate, currency label, and returned personal/global pause state. It does not calculate duration, salary, payout, counts, or missing values; detailed pay-calculation segments remain on the existing detail view.
+On both dashboard and full history, a card chevron expands or collapses details inline. WORKER Dashboard rows animate in both directions over 550 ms and change immediately with reduced motion. Show returned worked time and salary in the collapsed row, retain the historical currency label and distinguish zero from missing data. Keep shift, attendance, payment, pause and breakdown states distinct. A separate visible `Full view` action (localized as `Повний перегляд` where Ukrainian copy is used) opens the existing role-specific detail screen. Worker expansion may display only the already-returned company name, location, shift/attendance/payment statuses, actual start/end, payable start, break/pause/worked minutes, active pause state, hourly-rate snapshot, calculated salary, and persisted currency label when each is present. Managed-shift expansion may display only the returned company name, location, status, join code, actual start/end, default break, worker default rate, owner-foreman rate, currency label, and returned personal/global pause state. It does not calculate duration, salary, payout, counts, or missing values; detailed pay-calculation segments remain on the existing detail view.
 
 Own Settings has exactly three editable profile areas for both roles: own first/last name, own email, and own password. Name uses the complete two-field `PUT /api/v1/users/me` request; unrecognized properties reject the whole request with 400 and can never mutate other data. Names do not revoke sessions.
 
@@ -148,13 +153,81 @@ Forgot password is a separate public Login flow for WORKER and FOREMAN: enter em
 
 Passwords, verification codes, and their hashes/digests are never response data and are not persisted on the phone. Access tokens are intentionally returned by login and successful credential mutations and may be stored only in OS-backed protected session storage. The existing unprotected `AsyncStorage` token fallback must be removed: no new token may be written there, and a legacy fallback-only token is deleted and replaced by an explicit login rather than being used or copied. If protected storage is unavailable, authentication/session replacement is not treated as complete and there is no unprotected fallback.
 
-The new dashboards and both role Shifts flows use only the `/page` history endpoints: dashboards request five, while each full Shifts view requests 20 and appends older pages through `Load more`. The shared bottom shell is implemented. For Milestone 8.1, FOREMAN Shifts, WORKER Shifts and empty More each require separate code review, device verification and explicit owner acceptance before final acceptance of the shared bottom shell. Previously completed and accepted screen migrations remain complete. These outstanding acceptance checks do not block the scoped Worker Dashboard prototype under Design in Code.
+Both dashboards and Shifts flows use `/page` for history: dashboards request five, while each full Shifts view requests 20 and appends older pages through `Load more`. The existing Milestone 8.1 shell is implemented. FOREMAN Shifts, WORKER Shifts and empty More each require separate code review, device verification and explicit owner acceptance before its final acceptance. Prior approvals stand. Preserve these outstanding checks for the original shell and verify the new WORKER Settings action separately under Design in Code. The outstanding Milestone 8.1 checks do not block the scoped Worker Dashboard prototype.
 
 Worker Settings also shows read-only company timezone when a company exists. Foreman Settings shows the same own-profile controls and timezone and, only after company creation, links to FOREMAN-only Company Settings; Pay Rules remains nested inside Company Settings. Company timezone belongs in Settings, not the dashboard. No other editable own-profile fields are added.
 
-`UI_DESIGN_SYSTEM.md` defines the approved visual direction and the criteria for selecting a screen-specific reference. A3 Soft Teal is the approved direction. `DesignExample.png` is a historical reference. Under `DOCS_POLICY.md`, scoped Design in Code experiments may explore alternative compositions. The current production composition remains binding until the owner approves a specific variant and the reviewed canonical changes are integrated. The second FOREMAN dashboard tile is `My shift history`. Company Settings remains under Settings. Company timezone is shown in Settings.
+`UI_DESIGN_SYSTEM.md` defines A3 Soft Teal as the approved direction and records the owner-approved Worker Dashboard variant and revision. `DesignExample.png` is a historical reference. Scoped experiments follow `DOCS_POLICY.md`. Production changes require owner approval of the variant and integration of the reviewed canonical changes. The second FOREMAN dashboard tile remains `My shift history`. Company timezone is shown in Settings.
 
 Worker requests to change an hourly rate and a worker trade/specialty field are deferred. Neither has a mobile flow or API contract in this phase.
+
+### 4.6 Worker Dashboard weekly summary
+
+The owner approved these business rules and the
+[weekly summary contract](API.md#get-my-weekly-summary). The backend reports
+finalized attendance for the current week independently of the five recent
+shifts. Implementation follows independent review and owner integration
+of the canonical documentation.
+
+**Scope and period.** Use only the authenticated WORKER's own `APPROVED`
+attendance on `CLOSED` shifts in the worker's current company. Count each
+attendance once, including legacy records with persisted results. Exclude
+other companies, other workers, non-final shifts and unapproved attendance.
+The server selects the week containing its read time in `Company.timeZone`
+using the current `PayPolicy.weekStartsOn`. Start at the first valid instant
+of that local day, inclusive. End at the start of the same weekday seven
+local calendar days later, exclusive. Resolve each boundary in the IANA zone.
+A DST week can span 167 or 169 hours. Use the actual instants and stored
+minutes, never a fixed 168-hour window or the phone clock. In Europe/Berlin,
+the Monday weeks starting 23 March and 19 October 2026 span 167 and 169
+hours respectively.
+
+**Attribution.** Assign the whole record to the week containing
+`ShiftSession.actualEndTime`. This is the end of the work interval used at
+close. A Sunday 22:00–Monday 01:00 shift belongs entirely to Monday's week
+when weeks start Monday. An end exactly at Monday 00:00 also belongs to the
+new week. A delayed close, join time or payment date cannot move the record.
+This assigns each settled salary once, even without segments.
+The dashboard can therefore include hours worked before the boundary. Pay
+Rules still split payable intervals for overtime under the frozen policy
+(§12.1). A change to `weekStartsOn` changes the reporting window on the next
+read and may change its membership. It never rewrites historical pay. For
+example, on Wednesday a switch from Monday to Sunday includes the preceding
+Sunday's closed shifts in the current week.
+
+**Metrics.** Read the complete eligible set at one consistent point in time.
+
+- Worked sums persisted `ShiftAttendance.workedMinutes` across all labels.
+- Earnings sums persisted `ShiftAttendance.calculatedSalary` for all payment
+  states, separately per exact non-null shift `currencyLabel`.
+- Unpaid sums that same salary for `UNPAID` and `PAYMENT_REQUESTED` only.
+  It includes pending requests and can differ from the amount available to
+  request in Payroll. Moving to `PAYMENT_REQUESTED` leaves it unchanged.
+  Moving to `PAID` removes the salary from Unpaid alone.
+- Use integer minutes and exact scale-2 decimal sums. Preserve the existing
+  once-per-attendance rounding (§§11–12). Never recompute salary, sum audit
+  segments, apply payout rounding or substitute `payoutAmount` (§13).
+
+**Missing data and currencies.** An empty week gives zero minutes and no
+currency groups. Show an empty-week message without inventing a currency.
+A real zero stays zero. Missing minutes make Worked unavailable. Within each
+known label, missing salary makes Earnings unavailable. Unpaid is unavailable
+if payment status is unknown or an unpaid/requested salary is missing. A
+missing PAID salary alone leaves Unpaid computable. Return unavailable metrics
+as null, never partial totals. A missing end instant on any own CLOSED +
+APPROVED row in the current company prevents reliable attribution and fails
+the read. Missing or degraded breakdowns alone do not invalidate stored
+results.
+
+Compare labels exactly as stored (§8). Keep separate totals for each known
+label, including differences in case. A null label contributes to Worked
+but to no monetary group. Flag the unknown currency and explain that those
+amounts are unavailable. Never convert, combine or substitute a current label.
+
+**Example.** A paid row (420 min, 140.00 EUR) and a requested row (467 min,
+116.75 EUR) give Worked 887 min, Earnings 256.75 EUR and Unpaid 116.75 EUR.
+After the requested row becomes PAID, Worked and Earnings stay unchanged
+and Unpaid becomes 0.00 EUR. The rounded payout of 117 does not enter the summary.
 
 ## 5. Shift Session Flow
 

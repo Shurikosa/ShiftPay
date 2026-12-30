@@ -547,6 +547,33 @@ Worker Shift History
 - DTOs expose shift and attendance fields only, never User entities, emails, password hashes, foremanHourlyRate, foremanWorkedMinutes, foremanPauseMinutes, or foremanSalary.
 - DTOs include company name, nullable ShiftSession.currencyLabel, payableStartTime, pauseState for active shift display, and persisted pauseMinutes after close-time salary calculation.
 
+### Worker weekly summary
+
+Implement the approved [SPEC.md §4.6](SPEC.md#46-worker-dashboard-weekly-summary)
+and [API contract](API.md#get-my-weekly-summary) after independent review
+and owner integration of the docs. Add a dedicated WORKER-only read for
+`GET /api/v1/me/weekly-summary` alongside personal history. Resolve the
+authenticated worker, company, current policy and
+server time once. Use a consistent read-only snapshot for context and
+attendance so concurrent close, payment approval or policy changes cannot
+produce mixed results. Keep this query independent of history pagination,
+payout eligibility, pay calculation and policy editing.
+
+- Resolve local week boundaries with the company IANA zone and current
+  `weekStartsOn`. Convert each local start to an instant. Query the worker's
+  current-company attendance joined to CLOSED shifts, with APPROVED
+  attendance and `actualEndTime >= weekStart` and `actualEndTime < weekEndExclusive`.
+  Detect missing end instants in this scope before filtering the interval.
+- Project one row per attendance with stored minutes, settlement salary,
+  payment status and shift currency snapshot. Avoid joins that multiply
+  rows. Sum integer minutes and scale-2 decimals exactly. Group by exact
+  label without case folding or database collation merging distinct strings.
+  Track incomplete metrics and unknown labels explicitly as in §4.6.
+- Return only period, minutes, per-label amounts and unknown-currency flag.
+  No pay-policy DTO, other workers' data, foreman amounts or audit segments
+  cross this boundary. Do not write, backfill, re-evaluate premiums or apply
+  payout rounding. Preserve the existing history and payroll endpoints.
+
 Foreman Managed Shifts
 
 - Foreman-created shift lists should not be mixed into worker attendance history.
@@ -975,17 +1002,16 @@ must not call backend endpoints, own authorization, or duplicate domain logic.
   where available, or authenticated current-company timezone for its records.
   If neither is available, device timezone is an explicit display fallback
   only and never policy-boundary authority.
-- The WORKER and FOREMAN shell provides bottom navigation for
-  Dashboard, Shifts, Payroll, and More around the existing role-gated flows.
-  Each dashboard reads its role `/page` endpoint with `limit=5`; each Shifts
-  destination reads the same role `/page` endpoint with `limit=20` and appends
-  older records through `Load more`. The endpoints without `/page` remain
+- The role shells provide Dashboard, Shifts and Payroll.
+  WORKER adds a Settings action in the bottom bar. FOREMAN retains empty More
+  and a separate Settings button. Each dashboard reads its role `/page`
+  endpoint with `limit=5`. Each Shifts destination reads the same role
+  `/page` endpoint with `limit=20` and appends older records through
+  `Load more`. The endpoints without `/page` remain
   unchanged JSON-array compatibility contracts only during the backend-first
-  interval. More is an empty selectable destination. A separate visible button labelled `Settings` opens
-  the role's own profile screen, including from `JoinCompany` or
-  `CreateCompany` before a company exists. Closing it returns to that
-  onboarding gate. FOREMAN-only Company Settings and nested Pay Rules appear
-  only after company creation.
+  interval. Both roles can open Own Settings from their company gate
+  and return with the draft intact. FOREMAN-only Company Settings and nested
+  Pay Rules appear only after company creation.
   Existing detail and mutation screens remain native-stack destinations with
   their current back behavior. Typed navigation, role gates, and existing
   transition ownership remain authoritative; no ADMIN or legal route follows
@@ -1017,14 +1043,18 @@ Do not call fetch directly from screen components.
 
 Screen Inventory and Navigation Boundary
 
-The production `AppNavigator.tsx` uses typed React Navigation native stacks
+The production navigation target uses typed React Navigation native stacks
 and role-specific bottom tabs. The auth stack contains Login, Register,
 registration verification and Forgot password. The root session decision
 renders Restore Session or Unsupported Role as needed. Company gates use
 JoinCompany or CreateCompany with access to Own Settings.
 
-- WORKER tabs host Worker Dashboard, My Shift History, Worker Payroll and
-  empty More. Join Shift, Worker Shift Details and Own Settings use the stack.
+- WORKER tabs host Worker Dashboard, My Shift History and Worker Payroll.
+  Replace the existing WORKER More entry in `AppNavigator.tsx` with a
+  labelled Settings action. Open the stack's `OwnSettings` above the active
+  tab without selecting a new tab or resetting history. Preserve the opener
+  and restore keyboard or TalkBack focus on Back. Clear touch-only focus.
+  Join Shift and Worker Shift Details remain stack routes.
 - FOREMAN tabs host Foreman Dashboard, managed Shifts, Foreman Payroll
   Requests and empty More. Create Shift, Foreman Shift Details, Shift Summary,
   Own Settings, Company Settings and Pay Rules use the stack.
@@ -1032,18 +1062,18 @@ JoinCompany or CreateCompany with access to Own Settings.
   `GET /api/v1/me/managed-shifts/page`. Preserve the legacy array endpoints
   for compatibility.
 
-The original integration order requires separate Shifts and More acceptance
-before the shared shell. Track the outstanding checks in [Milestone 8.1](TASKS.md#milestone-81-mobile-ui-design-system-and-screen-migration).
-The shell is implemented. Complete its device and owner checks after the
-individual gates. A Dashboard experiment uses the existing navigation contract.
+The existing shell is implemented. Preserve the original separate Shifts
+and More gates before its final acceptance in [Milestone 8.1](TASKS.md#milestone-81-mobile-ui-design-system-and-screen-migration).
+Verify the changed WORKER navigation under [Design in Code](TASKS.md#design-in-code).
 See [MOBILE_UX.md](MOBILE_UX.md) for behavior and
 [UI_DESIGN_SYSTEM.md](UI_DESIGN_SYSTEM.md) for composition.
 
-### Design in Code prototype (planned)
+### Design in Code prototype
 
-The design worktree and five project Skills exist. The prototype, launch
-script and checks below are pending. Start only after independent review and
-owner integration of the [process rules](DOCS_POLICY.md#design-in-code).
+The isolated project, Gallery and Playground are in design. The approved
+A3 Demo is a local revision on `2e6b3f4` identified by the source manifest
+in [UI_DESIGN_SYSTEM.md](UI_DESIGN_SYSTEM.md#worker-dashboard). Keep the
+[process rules](DOCS_POLICY.md#design-in-code) for further experiments.
 
 - Use a nested Expo project in `mobile/prototype/` with its own `package.json`
   (`main` points to `index.tsx`) and `app.json`. Its `index.tsx` calls
@@ -1051,7 +1081,7 @@ owner integration of the [process rules](DOCS_POLICY.md#design-in-code).
   and `App.tsx` separate. The prototype runs without Spring Boot, PostgreSQL,
   API requests, real login, session restore, `AuthProvider` or `AppNavigator`.
 - From `/home/oleksandr/Projects/design/mobile`, target `npm run prototype`
-  on port 8082. Proposed script: `expo start ./prototype --go --port 8082`.
+  on port 8082 using `expo start ./prototype --go --port 8082`.
   Verify CLI support and port availability. Share `mobile/node_modules` in
   that worktree. Check Metro access to `mobile/src`, matching React and React
   Native resolution from both roots, one React instance in the graph, Android
@@ -1076,13 +1106,21 @@ owner integration of the [process rules](DOCS_POLICY.md#design-in-code).
   `assetBundlePatterns: ["**/*"]`. Verify that no prototype modules, scenarios
   or assets ship. Record evidence and outstanding checks without publishing.
 
-After owner approval of the prototype and independent review and integration
-of its screen specification, the owner transfers a separate commit by approved
-SHA. Include only required UI components, types, tokens and tests. Verify
-that this subset compiles independently. Gallery, Mock Data, adapters and
-prototype launch files stay in design. Mobile connects the transferred view
-to the existing screen. Follow [TASKS.md](TASKS.md#design-in-code) for
-independent review, device checks and final owner approval.
+After approval and integration of the reviewed docs and Backend contract,
+the owner transfers the approved UI by SHA. Transfer `Button.tsx` with its
+test separately from `WorkerDashboardView.tsx`, `WorkerDashboardShift.tsx`
+and the Evour mark. Verify the portable files against the approved manifest.
+Place the mark in production assets and pass it through props. Keep Gallery,
+Playground, `DashboardPreview`, fixtures, adapters and launch files in design.
+
+The production screen owns authenticated reads, refresh, navigation, logout,
+motion preferences and focus restoration. Keep history and weekly summary
+in separate request states. Scope responses to the active user and company
+and guard each against superseded requests, unmount and session changes.
+Pass typed display data and callbacks to the shared view. Adapt its demo
+summary props to handle empty, unavailable and multi-label results. Keep
+the existing history hook's ordering and refresh behavior. Follow
+[TASKS.md](TASKS.md#design-in-code) for review and acceptance.
 
 8. Infrastructure
 

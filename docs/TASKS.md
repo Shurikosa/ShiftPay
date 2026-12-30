@@ -370,9 +370,12 @@ Follow-up mobile tasks:
 ## Milestone 8.1: Mobile UI Design System and Screen Migration
 
 This milestone records the earlier redesign and its remaining acceptance
-checks. For new design work follow [Design in Code](#design-in-code).
+checks. Apply the historical requirements at `af205fb` to those checks.
+The restriction on API changes applies to Milestone 8.1. Verify changed
+Evour surfaces and the approved weekly summary API under
+[Design in Code stages 7–9](#7-backend-component-handoff-and-mobile-integration).
 The original migration used `docs/DesignExample.png` as its reference.
-The current production composition is specified in `UI_DESIGN_SYSTEM.md` §8.
+Use `UI_DESIGN_SYSTEM.md` §8 at `af205fb` for the original composition.
 The second FOREMAN tile is `My shift history`, Company Settings remains under
 Settings, and timezone appears in Settings. Preserve the documented reason
 for any unchanged composition or hierarchy.
@@ -407,9 +410,9 @@ agent task. Mobile implementation must not start before that gate passes.
 
 Common contract for Milestone 8.1:
 
-- Sources: canonical `docs/UI_DESIGN_SYSTEM.md`, `docs/MOBILE_UX.md`,
-  `docs/SPEC.md`, relevant `docs/API.md` sections, current implementation/tests,
-  and the applicable screen reference in `docs/UI_DESIGN_SYSTEM.md`.
+- Sources: `docs/UI_DESIGN_SYSTEM.md`, `docs/MOBILE_UX.md`, `docs/SPEC.md`,
+  relevant `docs/API.md` sections and the applicable screen reference at
+  `af205fb`, plus implementation and tests for the original scope.
 - Scope: mobile work implements the documented role shell, profile client/UI,
   and presentation interactions in `mobile/` after the separate backend API
   gate. It does not independently change backend contracts, permissions, pay
@@ -806,10 +809,11 @@ Final integration:
 
 ## Design in Code
 
-This sequence governs the new cycle. Start with Worker Dashboard. Milestone
-8.1 retains its existing implementation history, approvals and open checks.
-Use the existing bottom shell for the Dashboard experiment. Keep separate
-Shifts and More acceptance before the outstanding shell acceptance.
+This cycle covers the approved Worker Dashboard, Evour mobile name and
+backend weekly summary. Milestone 8.1 retains its history, approvals and
+open checks, including separate Shifts and empty More acceptance before
+the original shell's final acceptance. The new WORKER Settings action has
+its own verification. Keep the existing release gates open.
 
 QA-01–03 in the Mobile worktree are deferred. They do not block prototype
 preparation. Keep tab labels readable, wrap at word boundaries without
@@ -819,71 +823,100 @@ splitting words, and verify WCAG AA contrast in the new design.
 
 - [x] Confirm `/home/oleksandr/Projects/design` on `feature/ui-prototype`
   at `65b4300` with the five project Skills listed in `AGENTS.md`.
-- [ ] Obtain independent read-only review of the Design in Code rules,
+- [x] Obtain independent read-only review of the Design in Code rules,
   resolve findings and repeat until `NO FINDINGS`. Owner integrates the
-  reviewed canonical docs before prototype work.
-- [ ] Architect assigns the scoped experiment. Designer checks root main docs,
+  reviewed canonical docs before prototype work. Integrated at `af205fb`.
+- [x] Architect assigns the scoped experiment. Designer checks root main docs,
   worktree revision, local changes, Expo and React Native versions, lockfile,
   shared dependencies, Metro configuration, CLI flags and port 8082. Record
   the experiment under [DOCS_POLICY.md](DOCS_POLICY.md#design-in-code).
 
 ### 2. Minimal Expo Prototype
 
-- [ ] Follow the [planned architecture](ARCHITECTURE.md#design-in-code-prototype-planned).
+- [x] Follow the [prototype architecture](ARCHITECTURE.md#design-in-code-prototype).
   Start `npm run prototype` from design/mobile. Show one shared component with
   a visible local action and Reset in Android Expo Go. Verify Metro access to
   `mobile/src`, one React instance, Fast Refresh and independence from the API.
-- [ ] Inspect production module dependencies, source map and Android export
+  Isolated Expo entry and smoke screen at `0781219`.
+- [x] Inspect production module dependencies, source map and Android export
   assets in a temporary directory. Resolve isolation issues before proceeding.
 
 ### 3. Design Gallery and Design System Playground
 
-- [ ] Add role, screen and typed scenario selection, full-screen preview,
+- [x] Add role, screen and typed scenario selection, full-screen preview,
   local transitions, Back and Reset. Identify incomplete transitions.
-- [ ] Expose the same components, colors, typography and states in the
-  Playground. Check shared changes against affected screens.
+- [x] Expose the same components, colors, typography and states in the
+  Playground. Check shared changes against affected screens. Gallery and
+  Playground at `2e6b3f4`.
 
 ### 4. Worker Dashboard Prototype
 
-- [ ] Build A3 Current API and A3 Demo with identical synthetic history.
+- [x] Build A3 Current API and A3 Demo with identical synthetic history.
   Label independent weekly Mock Data “Демо-дані”. Preserve all actions and
   states in [Worker UX](MOBILE_UX.md#workerdashboardscreen). Record the
   proposed alternative to three tiles and actual visible shift counts.
 
 ### 5. Design Fidelity Review and prototype approval
 
-- [ ] Designer compares both variants against A3 and baseline following
-  [Design Fidelity Review](UI_DESIGN_SYSTEM.md#design-fidelity-review).
-  Correct discrepancies and repeat with fresh ADB evidence.
-- [ ] Obtain the owner's explicit visual and interaction approval for a
-  specific variant and revision. Record accepted deviations, the decision
-  on the two-shift target and any demo-only features separately.
+- [x] Designer compared both variants against A3 and baseline, corrected
+  discrepancies and repeated capture. Independent prototype review returned
+  `NO FINDINGS`.
+- [x] Owner approved A3 Demo, Evour for the mobile app and a backend weekly
+  block. Record the [approved local revision and evidence](UI_DESIGN_SYSTEM.md#worker-dashboard).
+  The owner confirmed the financial rules and two-row criterion in stage 6.
 
 ### 6. Screen specification and independent docs review
 
-- [ ] Docs updates the affected canonical requirements, including `SPEC.md`
-  §4.5 if the owner approves a different layout. Identify the API-supported
-  composition. Weekly metrics require separate owner approval, business
-  requirements and a contract through Docs → Backend → Mobile.
-- [ ] Independent reviewer checks the specification against the approved
-  prototype, behavior and API. Docs resolves findings and repeats review
-  until `NO FINDINGS`. Owner integrates the reviewed docs.
+- [x] Docs records the screen, navigation and branding decisions and the
+  [weekly rules](SPEC.md#46-worker-dashboard-weekly-summary) and
+  [API contract](API.md#get-my-weekly-summary).
+- [x] Owner approved the period, whole-record attribution by `actualEndTime`,
+  metrics, incomplete data, currency handling and weekly summary contract.
+- [x] Owner approved the requirement for two complete collapsed shifts with
+  all actions before scrolling in “Останні п’ять змін” at 411.43 × 891.43 dp
+  and font scale 1.0. Narrow screens have no row quota.
+- [ ] Independent read-only review against the approved prototype, current
+  behavior, Pay Rules, Payroll and API. Docs resolves findings and repeats
+  review until `NO FINDINGS`.
+- [ ] Owner integrates the reviewed canonical docs before Backend work.
 
-### 7. Component handoff and Mobile integration
+### 7. Backend, component handoff and Mobile integration
 
-- [ ] Owner transfers the approved UI-only commit by SHA. Verify the
-  portable components, types, tokens and tests without prototype files.
-- [ ] Mobile connects the shared view to the existing screen with real data,
-  actions, role checks and async safeguards. Run typecheck, lint, focused
-  tests, relevant regressions and `git diff --check`. Recheck isolation.
+- [ ] Backend implements the approved WORKER-only read. Verify isolation by
+  role, worker and company, full history beyond five rows, week boundaries,
+  DST, policy changes, status transitions, exact settlement sums, zero,
+  missing fields, mixed labels and concurrent reads. Review the API, tests
+  and security independently. Owner integrates Backend before Mobile.
+- [ ] Owner transfers `Button.tsx` and `__tests__/Button.test.tsx` in a
+  separate commit. Verify focus, blur, disabled and loading states and
+  regressions across affected screens.
+- [ ] Owner transfers `WorkerDashboardView.tsx`, `WorkerDashboardShift.tsx`
+  and `evour-mark.png` by approved SHA. Verify against the source manifest.
+  Move the mark to production assets. Keep Gallery, Playground,
+  `DashboardPreview`, fixtures and launch files in design.
+- [ ] Mobile connects real data and actions, independent summary/history
+  refresh and retry, reduced motion and role-specific navigation. Update
+  Evour copy, accessible names and Expo display name across the app.
+  Run typecheck, lint, focused tests, regressions and `git diff --check`.
+  Verify Android production graph, source map and assets for isolation.
 
 ### 8. Independent code review and Visual QA
 
 - [ ] QA reviews the integrated code read-only. Mobile corrects findings.
   Repeat until `NO FINDINGS`.
-- [ ] Compare the integrated screen with the approved prototype on Android
-  using matching states. Verify accessibility and affected shared states.
-  Repeat checks after corrections. Record unavailable platforms separately.
+- [ ] Compare the integrated screen against the approved reference on
+  Android with matching states. Check Settings from every WORKER tab,
+  Back, touch, keyboard and TalkBack focus, retained onboarding drafts,
+  FOREMAN navigation, Evour branding and shared Button states. Verify
+  narrow layouts, accessibility, independent failures and real currency data.
+- [ ] Verify 550 ms expansion and collapse, reduced motion and rapid
+  reversal on Android. Check final height, accessibility and scroll position
+  after repeated toggles. Run the [last five shifts production scenario](UI_DESIGN_SYSTEM.md#production-scenario-last-five-shifts).
+  Verify the returned period, weekly values, ⓘ help and at least two complete
+  collapsed shifts with all actions before scrolling at 411.43 × 891.43 dp
+  and font scale 1.0. Record the count. Check other states and narrow screens
+  for readability, accessible actions and scrolling without a row quota.
+  Repeat after corrections. Record unavailable platforms separately.
 
 ### 9. Final owner acceptance
 

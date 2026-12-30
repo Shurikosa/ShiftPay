@@ -1,6 +1,10 @@
 # ShiftPay Mobile UX
 
-This document defines the practical UX plan for the ShiftPay mobile MVP.
+This document defines the UX of Evour, the ShiftPay mobile app. Use Evour
+wherever the app name appears, including visible text, accessible names,
+hints, errors and Expo display metadata. Check both roles, all auth states,
+recovery, verification, onboarding, dashboards and remaining screens. See
+[brand placement](UI_DESIGN_SYSTEM.md#2-product-direction).
 
 This is the canonical mobile description of roles, routes, actions, states,
 validation, business constraints and accessibility. See [UI_DESIGN_SYSTEM.md](UI_DESIGN_SYSTEM.md)
@@ -39,6 +43,7 @@ Worker tasks:
 - join a company by company join code
 - join a shift with a join code
 - see current and past joined shifts
+- review this week’s finalized worked time, earnings and unpaid earnings
 - see company name in the dashboard or main menu
 - see shift status, attendance status, worked minutes, and calculated salary
 - see own read-only pay breakdown after close
@@ -132,7 +137,7 @@ added later.
 - worker tab route `MyShiftHistory`
 - worker tab route `WorkerPayroll`
 - worker stack route `WorkerShiftDetails`
-- worker Settings screen, available from a separate visible `Settings` button
+- worker stack route `OwnSettings`, opened by the bottom `Settings` action
 
 Worker navigation is centered on joining a shift and reading personal attendance
 history from `GET /api/v1/me/shifts/page`; the legacy endpoint without `/page`
@@ -178,18 +183,25 @@ Company Settings navigation uses `GET/PUT /api/v1/me/company`. Pay Rules is open
 `PUT /api/v1/me/pay-policy`, and optionally
 `GET /api/v1/me/pay-policy/versions`.
 
-The role shell uses React Navigation bottom tabs for `Dashboard`, `Shifts`,
-`Payroll` and `More` for both roles. Preserve typed native-stack details,
-auth/company gates, existing actions and Android
-hardware-back behavior. WORKER Shifts opens the full personal attendance list
+Both roles use React Navigation bottom tabs for `Dashboard`, `Shifts` and
+`Payroll`. Preserve typed native-stack details, auth/company gates, existing
+actions and Android hardware-back behavior. WORKER Shifts opens the full
+personal attendance list
 from `GET /api/v1/me/shifts/page` (the existing `MyShiftHistory` item behavior
 inside the new page envelope). FOREMAN Shifts opens a full managed-shift list
 from `GET /api/v1/me/managed-shifts/page`, not the personal attendance
-endpoint. Payroll
-uses each role's existing payroll screen. More is selectable but has an empty
-content area without functions or explanatory message. A visible button named
-`Settings` for each role sits outside More and remains available on company
-onboarding; it is not an unnamed hamburger-menu action. Foreman Settings links
+endpoint. Payroll uses each role's existing payroll screen.
+
+For WORKER, the fourth bottom control is a visible `Settings` action. It
+opens `OwnSettings` above the current tab from Dashboard, Shifts or Payroll.
+Keep the active tab selected. Close, header Back and Android Back return to
+the opener without resetting tab history. After touch, clear the Settings
+outline. After keyboard or TalkBack activation, restore focus to Settings
+and show the appropriate focus indication. Verify each input mode separately.
+
+FOREMAN keeps empty selectable More without content, actions or messages
+and a separate visible Settings button on Dashboard. Both onboarding gates
+retain visible Settings and the draft on return. Foreman Settings links
 to the existing Company Settings and nested Pay Rules only when a company
 exists. There is no independently specified hamburger menu destination.
 ADMIN continues to use the unsupported-role state and has no mobile MVP flow.
@@ -216,8 +228,9 @@ and behavior across affected states.
 
 Every redesigned network screen must preserve:
 
-- blocking first load and a non-destructive refresh state where content already
-  exists;
+- a blocking first load for the affected content and a non-destructive
+  refresh state where content already exists. On WORKER Dashboard, each
+  first load blocks only its own section;
 - a specific empty state and current next action when one exists;
 - safe backend/field errors, generic network fallback, and retry/recovery;
 - disabled/busy controls that prevent duplicate mutations;
@@ -244,7 +257,7 @@ the approved experiment in [DOCS_POLICY.md](DOCS_POLICY.md#design-in-code).
 | `UnsupportedRoleScreen` | Explain the unsupported role and offer only existing recovery/logout actions. |
 | `JoinCompanyScreen` | Explain joining by code. Keep Settings visible and return to the same draft on close. |
 | `CreateCompanyScreen` | Explain company, currency and default-rate inputs. Keep Settings visible and return to the same draft on close. |
-| `WorkerDashboardScreen` (`WorkerDashboard`) | Identity, role, company, separate Settings, Join shift, My shift history, Payroll, latest five shifts, View all, inline expansion, Full view, refresh/retry, logout and bottom navigation. |
+| `WorkerDashboardScreen` (`WorkerDashboard`) | Identity, role, company, weekly summary, Join shift, latest five shifts, View all, inline expansion, Full view, refresh/retry and logout. Shifts and Payroll use the bottom bar. |
 | `JoinShiftScreen` (`JoinShift`) | Code entry, eligibility guidance, accessible feedback and keyboard-safe join action. |
 | `MyShiftHistoryScreen` (`MyShiftHistory`; WORKER Shifts) | Cursor-paged personal attendance history, first 20 plus Load more, inline expansion, visible Full view and separate dates/duration/amount/status. |
 | `WorkerPayrollScreen` (`WorkerPayroll`) | Payable work selection, backend preview, request creation and request history by status. |
@@ -252,7 +265,7 @@ the approved experiment in [DOCS_POLICY.md](DOCS_POLICY.md#design-in-code).
 | `ForemanDashboardScreen` (`ForemanDashboard`) | Identity, role, company and join code, separate Settings, Create shift, My shift history, Payroll, latest five managed shifts, View all, inline expansion, Full view, refresh/retry, logout and bottom navigation. |
 | Foreman managed Shifts view | Cursor-paged managed-shift list, first 20 plus Load more, expandable cards, visible Full view, and existing foreman shift details. |
 | Worker/Foreman Settings | Own name, email, and password areas plus read-only applicable company timezone; available during company onboarding; FOREMAN gets Company Settings navigation only after company creation. |
-| More tab | Selectable bottom destination with empty content and no functions or explanatory message. |
+| Bottom bar | WORKER Settings opens `OwnSettings` from the active tab. FOREMAN More is selectable and intentionally empty. |
 | `CreateShiftScreen` (`CreateShift`) | Explain shift and rate inputs with company/currency context. Keep create reachable with the keyboard open. |
 | `ForemanShiftDetailsScreen` (`ForemanShiftDetails`) | Status, shift, pause, attendance, rates, returned metrics and lifecycle actions. Separate destructive decisions. |
 | `ShiftSummaryScreen` (`ShiftSummary`) | Closed status, returned totals and per-worker attendance/pay breakdown. |
@@ -527,41 +540,58 @@ Rules:
 
 ### WorkerDashboardScreen
 
-Purpose:
+Use the [approved A3 Demo reference](UI_DESIGN_SYSTEM.md#worker-dashboard).
+Show the Evour mark and name with the worker's name, role and company
+right-aligned. Follow with This week and one primary `Join shift` action for code entry. Follow
+with Current and recent shifts, `View all` and logout with busy/error
+feedback. Keep history and payroll in the bottom bar without duplicate
+shortcuts. Settings is a bottom action. Without a company, show JoinCompany
+with Settings and retain the join-code draft on return.
 
-- show the worker's most relevant shift status and quick actions
+- Use the authenticated `GET /api/v1/users/me` context and
+  `GET /api/v1/me/shifts/page?limit=5`. Show at most five records in backend
+  order, without continuation. View all opens the full Shifts list.
+- Show returned hours and salary before expansion, with the historical
+  label. Distinguish zero, null, pending and non-payable states. Keep shift,
+  attendance, payment, personal/crew pause and breakdown states distinct.
+  Show active pause or Not paused when supplied. Preserve empty history
+  guidance and access to Join shift.
+- A chevron toggles returned details inline. A separate visible Full view
+  opens `WorkerShiftDetails`. Use 550 ms for expansion and collapse, with
+  immediate transitions for reduced motion. Keep actions reachable at 1.5
+  font scale and on narrow screens.
 
-Content:
+#### Weekly summary states
 
-- current user name
-- company name when joined
-- primary action to join a shift
-- `Join shift` by code, `My shift history` and `Payroll`. Follow the current
-  production layout in `SPEC.md` §4.5 and `UI_DESIGN_SYSTEM.md` §8. The proposed
-  A3 experiment may change placement while preserving all destinations.
-- refresh on focus, pull to refresh, retry on failure and Log out with busy/error feedback
-- separate visible button labelled `Settings`
-- at most five latest joined shifts in backend order, with `View all` to full Shifts history
-- a chevron on each shift card to expand its returned details inline, plus access to the existing detail screen
-- pause status if the worker has an active joined shift:
-  worker paused, global pause active, or not paused
+Follow the approved [business rules](SPEC.md#46-worker-dashboard-weekly-summary)
+and [read contract](API.md#get-my-weekly-summary). Display the returned
+current-week results from `GET /api/v1/me/weekly-summary` independently of
+history. Never derive them from the five rows or Payroll. Demo values and
+“Демо-дані” stay in prototype.
 
-API calls:
-
-- `GET /api/v1/users/me`
-- `GET /api/v1/me/shifts/page?limit=5`
-
-The full history remains available even when the dashboard only shows five
-cards. The dashboard does not load continuation pages. Each action, chevron, and
-visible `Full view` action must remain readable and reachable on a narrow phone
-and at font scale 1.5.
-
-Empty state:
-
-- no joined shifts yet
-- clear action to join by code
-- no company yet
-- clear action to join company by company join code
+- On focus and pull to refresh, request both the weekly summary and recent
+  shifts for the current worker and company. Each first load blocks only
+  its own section. Keep the other section, available history, Join shift,
+  View all, navigation and logout usable.
+- Show errors and Retry in the affected section. Each Retry repeats only
+  that section's request. Retain prior content during refresh
+  for the same scope, marking an unsuccessful refresh as stale. Clear stale
+  totals on a known week change and discard responses from obsolete requests,
+  users, companies or sessions. Apply existing auth recovery for 401.
+  On missing company, refresh the profile and follow the company gate.
+- Beside This week, show the inclusive local date range from `weekStart`
+  through the day before `weekEndExclusive` in the returned `timeZone`.
+  Keep the company timezone in Settings. Use a named ⓘ button to open
+  [contextual help](UI_DESIGN_SYSTEM.md#progressive-disclosure) explaining
+  that Unpaid includes `UNPAID` and `PAYMENT_REQUESTED` until paid, and
+  that each finalized shift counts in full in the week of its `actualEndTime`.
+- Show Earnings prominently and Worked and Unpaid below. Format Worked
+  as hours and minutes.
+  Use two decimals and the exact label for each amount. For multiple
+  labels show separate Earnings and Unpaid pairs and one Worked value.
+  Warn about unknown currency. Use unavailable copy for null metrics and
+  preserve true zero. An empty week shows no finalized shifts and zero
+  worked time without a currency. An empty history is a separate state.
 
 ### JoinShiftScreen
 
@@ -621,7 +651,7 @@ Rules:
 - append each page in returned order; keep already loaded items during a
   continuation error and expose retry. Show `Load more` only when `nextCursor`
   is non-null. Do not add search or date filtering in this phase
-- the chevron expands inline on this screen exactly as on the dashboard. The
+- the chevron expands inline on this screen as on the dashboard. The
   expanded area may show returned company name, location, shift status,
   attendance status, payment status, actual start/end, payable start, break,
   pause and worked minutes, active pause state, hourly-rate snapshot,
@@ -780,9 +810,9 @@ Rules:
 
 ### Own Settings (WORKER and FOREMAN)
 
-- Open from a visible button labelled `Settings` for either role, independent
-  of More and available on `JoinCompany`/`CreateCompany` before company
-  membership. Close/back returns to the exact onboarding flow that opened it.
+- Open from the WORKER bottom Settings action or the FOREMAN Dashboard
+  Settings button. Both roles have a visible Settings button on their
+  company gate. Close/back returns to the exact opener with its draft intact.
 - Show the current user's first and last name and allow an update of both via
   `PUT /api/v1/users/me`. Send both fields; use the returned `UserResponse` to
   refresh identity/context after success. Keep current values after validation
@@ -877,7 +907,7 @@ Rules:
 
 - only FOREMAN sees or navigates to Company Settings; WORKER and ADMIN mobile navigation must not expose it
 - currency label is free-form Unicode display text up to 64 Unicode code points. Use the exact shared boundary algorithm: remove only leading/trailing code points in this set, U+0009–U+000D, U+0020, U+0085, U+00A0, U+1680, U+2000–U+200A, U+2028, U+2029, U+202F, U+205F, and U+3000; reject blank input after removal; and count the result by Unicode code points, not UTF-8 bytes or UTF-16 code units. Preserve all non-boundary characters/case without normalization; do not use JavaScript `trim()`. Mobile may mirror this validation for immediate feedback, but backend validation is authoritative and its field-validation response must be displayed if rejected. Do not use a fixed currency picker or require an ISO code
-- explain that currency is a name shown beside amounts and that ShiftPay does not convert money
+- explain that currency is a name shown beside amounts and that Evour does not convert money
 - worker and foreman defaults are independent, optional, non-negative values with at most two decimal places
 - explain that defaults prefill/fallback for new shifts only and do not alter existing shifts or payroll history
 - if a migrated company returns `currencyLabel: null`, require a valid label to save before allowing a new shift; do not use the current label to repaint any legacy history
@@ -1258,14 +1288,14 @@ Show success feedback for:
 | Unsupported Role | Real unsupported role, existing recovery/logout action and busy/error behavior where applicable, long text/font scale, and narrow viewport. |
 | Join Company | Initial/content, validation, unknown code, submitting/disabled, success transition, visible Settings/open/return with retained input, keyboard, long text/font scale, and narrow viewport. |
 | Create Company | Initial/content, optional/default-rate variants, validation/server error, submitting/disabled, success, visible Settings/open/return with retained input and no Company Settings link, keyboard, long Unicode text, font scale 1.5, and narrow viewport. |
-| Worker dashboard | Initial load, refresh, no company gate, no shifts, error/retry, OPEN/ACTIVE, cancelled/discarded, waiting/approved attendance, payment and pause states, missing values and real zero, long returned text, font scale 1.5, and narrow viewport. |
+| Worker dashboard | Independent summary/history loading, retry, refresh, stale responses, empty week, mixed and unknown currencies, incomplete metrics, paid transition, reduced motion and rapid reversal, no company gate, no shifts, error/retry, OPEN/ACTIVE, cancelled/discarded, waiting/approved attendance, payment and pause states, missing values and real zero, long returned text, font scale 1.5, and narrow viewport. |
 | Join Shift | Initial/content, validation, duplicate/unknown/forbidden/lifecycle errors, submitting/disabled, success, keyboard, long text/font scale, and narrow viewport. |
 | WORKER Shifts | `/api/v1/me/shifts/page`, first 20, Load more/terminal page/continuation retry, empty/join action, cancelled/discarded non-payable rows, pending/null fields, legacy null currency, inline returned details, visible Full view, long text/font scale, and narrow viewport. This destination has its own code/device/user acceptance before bottom-shell acceptance. |
 | Worker payroll | Initial load, no payable work, no requests, preview loading/error/stale result, empty/mixed/null-label selection disable, create conflict/success, refreshed history, long real data, font scale 1.5, and narrow viewport. |
 | Worker shift details | Initial/content, returned status combinations, pause mutation busy/error/success, closed breakdown complete/unavailable/absent, nullable data, long text/font scale, and narrow viewport. |
 | Foreman dashboard | Initial load, refresh with content retained, no company gate, no managed shifts, error/retry, active status within backend order, all canonical shift statuses, long returned text, font scale 1.5, and narrow viewport. |
-| Bottom shell | For Milestone 8.1 accept WORKER Shifts, FOREMAN Shifts and empty More separately before shell acceptance. Verify role-specific Dashboard/Shifts/Payroll/More routing, selected state, safe area, long labels, font scale 1.5, narrow viewport, and native-stack back transitions. |
-| Empty More | Both roles, selectable/selected state, intentionally empty content with no invented message/action, safe area, back/tab restoration, font scale 1.5, and narrow viewport. |
+| Bottom shell | For Milestone 8.1 accept WORKER Shifts, FOREMAN Shifts and empty More separately before shell acceptance. Verify both roles, selected state, safe area, long labels, font scale 1.5, narrow viewport and native-stack Back. For Design in Code test WORKER Settings from every tab, touch outline clearing, keyboard/TalkBack focus return and onboarding draft retention. |
+| Empty More | Both roles in the original Milestone 8.1 shell. Retain for FOREMAN in the new design. Check selected state, empty content, safe area, back/tab restoration, font scale 1.5 and narrow viewport. |
 | Own Settings | Both roles before and after company onboarding; exact opener return; name/email/password areas; applicable timezone; start/confirm/resend/cancel email states; code and absolute expiry; fifth-attempt terminal 409 without Retry-After; temporary rate limits; uniqueness and credential errors; password validation; `CREDENTIAL_VERSION_CONFLICT`/`SESSION_REVOKED` reconciliation; protected replacement-session storage success/failure with no AsyncStorage fallback; duplicate-save prevention; refreshed identity; secret clearing; keyboard; font scale 1.5; and narrow viewport. |
 | Foreman Shifts | `/api/v1/me/managed-shifts/page`, first 20, Load more/terminal page/continuation retry, backend ordering, empty/error/refresh, all real statuses, expandable returned details, and visible Full view to foreman shift details. This destination has its own code/device/user acceptance before bottom-shell acceptance. |
 | Create Shift | Blocking settings load, defaults/overrides including zero, missing-rate/null-label routing, validation/server error, submitting/disabled, keyboard, long text/font scale, and narrow viewport. |
@@ -1283,8 +1313,8 @@ not replace behavior tests.
 
 Follow [UI_DESIGN_SYSTEM.md](UI_DESIGN_SYSTEM.md) for A3 Soft Teal, the
 historical reference, production composition and approved screen variants.
-Keep ShiftPay branding, Settings outside More, Company Settings under foreman
-Settings and timezone in Settings. Preserve all role and data boundaries.
+Use Evour branding. Keep Company Settings under foreman Settings and
+company timezone in Settings. Preserve all role and data boundaries.
 
 ### Accessibility and responsive acceptance
 

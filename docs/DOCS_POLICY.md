@@ -66,7 +66,7 @@ including `SPEC.md` where a product requirement changes. An independent
 reviewer checks consistency against the approved revision, including API
 availability and existing behavior. After corrections and repeat review, the
 owner integrates the docs and transfers the approved UI-only commit by SHA
-to Mobile as described in [ARCHITECTURE.md](ARCHITECTURE.md#design-in-code-prototype-planned).
+to Mobile as described in [ARCHITECTURE.md](ARCHITECTURE.md#design-in-code-prototype).
 Mobile then connects the components to the existing screens. QA independently
 reviews the integration and returns findings to the author. The owner separately
 accepts the integrated screen.
