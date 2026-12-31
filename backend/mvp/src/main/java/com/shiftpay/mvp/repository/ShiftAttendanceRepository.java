@@ -3,6 +3,7 @@ package com.shiftpay.mvp.repository;
 import com.shiftpay.mvp.entity.ShiftAttendance;
 import com.shiftpay.mvp.repository.readmodel.ManagedAttendanceReadRow;
 import com.shiftpay.mvp.repository.readmodel.MyHistoryReadRow;
+import com.shiftpay.mvp.repository.readmodel.WeeklyAttendanceReadRow;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -261,6 +262,29 @@ public interface ShiftAttendanceRepository extends JpaRepository<ShiftAttendance
 			@Param("cursorJoinedAt") OffsetDateTime cursorJoinedAt,
 			@Param("cursorId") Long cursorId,
 			Pageable pageable
+	);
+
+	/**
+	 * Include unattributable rows regardless of the interval. Read the raw status so an unknown
+	 * value can invalidate Unpaid alone without failing enum hydration.
+	 */
+	@Query(value = """
+			select attendance.worked_minutes, attendance.calculated_salary, attendance.payment_status,
+			       shift.currency_label, shift.actual_end_time is null
+			from shift_attendance attendance
+			join shift_sessions shift on shift.id = attendance.shift_session_id
+			where attendance.worker_id = :workerId
+			  and shift.company_id = :companyId
+			  and attendance.status = 'APPROVED'
+			  and shift.status = 'CLOSED'
+			  and (shift.actual_end_time is null
+			       or (shift.actual_end_time >= :weekStart and shift.actual_end_time < :weekEndExclusive))
+			""", nativeQuery = true)
+	List<WeeklyAttendanceReadRow> findWeeklyAttendance(
+			@Param("workerId") Long workerId,
+			@Param("companyId") Long companyId,
+			@Param("weekStart") OffsetDateTime weekStart,
+			@Param("weekEndExclusive") OffsetDateTime weekEndExclusive
 	);
 
 	/**

@@ -1,6 +1,7 @@
 package com.shiftpay.mvp;
 
 import com.shiftpay.mvp.dto.ConfirmMyEmailChangeRequest;
+import com.shiftpay.mvp.dto.PayPolicyUpdateRequest;
 import com.shiftpay.mvp.dto.ConfirmPasswordResetRequest;
 import com.shiftpay.mvp.dto.RequestPasswordResetResponse;
 import com.shiftpay.mvp.dto.RegisterRequest;
@@ -11,6 +12,8 @@ import com.shiftpay.mvp.entity.CredentialSecurityEvent;
 import com.shiftpay.mvp.entity.CredentialSecurityEventType;
 import com.shiftpay.mvp.entity.AttendanceStatus;
 import com.shiftpay.mvp.entity.Company;
+import com.shiftpay.mvp.entity.PayPolicyStackingStrategy;
+import com.shiftpay.mvp.entity.PaymentStatus;
 import com.shiftpay.mvp.entity.PendingEmailChange;
 import com.shiftpay.mvp.entity.Role;
 import com.shiftpay.mvp.entity.ShiftAttendance;
@@ -35,6 +38,7 @@ import com.shiftpay.mvp.service.EmailChangeService;
 import com.shiftpay.mvp.service.EmailIdentityLockInitializer;
 import com.shiftpay.mvp.service.PasswordResetDelivery;
 import com.shiftpay.mvp.service.PasswordResetService;
+import com.shiftpay.mvp.service.PayPolicyService;
 import com.shiftpay.mvp.service.UserService;
 import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.MigrationVersion;
@@ -64,6 +68,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import java.time.Instant;
+import java.time.DayOfWeek;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
@@ -91,12 +96,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.within;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @Testcontainers
 @SpringBootTest
 @AutoConfigureMockMvc
-@Import(PostgreSqlIntegrationTests.DeliveryConfiguration.class)
+@Import({PostgreSqlIntegrationTests.DeliveryConfiguration.class, WeeklySummaryClock.Configuration.class})
 class PostgreSqlIntegrationTests {
 	private static final OffsetDateTime HISTORY_JOINED_AT = OffsetDateTime.of(
 			2026, 10, 1, 10, 0, 0, 0, ZoneOffset.UTC);
@@ -138,9 +144,12 @@ class PostgreSqlIntegrationTests {
 	@Autowired AuthService authService;
 	@Autowired RegistrationEmailVerificationService registrationEmailVerificationService;
 	@Autowired UserService userService;
+	@Autowired WeeklySummaryClock summaryClock;
+	@Autowired PayPolicyService payPolicies;
 
 	@BeforeEach
 	void cleanApplicationSchema() {
+		summaryClock.set(null);
 		TestDataCleaner.clean(jdbcTemplate);
 		delivery.accept.set(true);
 		delivery.acceptedDeliveries.set(0);
@@ -149,6 +158,55 @@ class PostgreSqlIntegrationTests {
 		resetDelivery.release = null;
 		registrationDelivery.deliveredCodes.clear();
 		registrationDelivery.deliveryCounts.clear();
+	}
+
+	@Test
+	void weeklySummaryReadsOneSnapshotAcrossConcurrentPolicyAndPaymentChanges() throws Exception {
+		Company company = createCompany("Weekly", "WEEKLY");
+		User worker = createUser("weekly.worker@example.com", Role.WORKER, company);
+		User foreman = createUser("weekly.foreman@example.com", Role.FOREMAN, company);
+		payPolicies.initializeDefaultPolicy(company, foreman);
+		ShiftSession shift = createHistoryShift(1, company, foreman);
+		shift.setStatus(ShiftStatus.CLOSED);
+		shift.setActualEndTime(OffsetDateTime.parse("2026-12-29T12:00:00Z"));
+		shiftSessionRepository.saveAndFlush(shift);
+		ShiftAttendance row = createHistoryAttendance(shift, worker, HISTORY_JOINED_AT);
+		row.setStatus(AttendanceStatus.APPROVED);
+		row.setWorkedMinutes(467);
+		row.setCalculatedSalary(new BigDecimal("116.75"));
+		shiftAttendanceRepository.saveAndFlush(row);
+		String token = "Bearer " + jwtService.generateAccessToken(worker);
+		summaryClock.set(Instant.parse("2026-12-30T12:00:00Z"));
+
+		// Commit on a separate connection after policy selection and before the attendance query.
+		try (ExecutorService writer = Executors.newSingleThreadExecutor()) {
+			summaryClock.onNextRead(() -> {
+				Future<?> committed = writer.submit(() -> new TransactionTemplate(transactionManager)
+						.executeWithoutResult(status -> {
+							payPolicies.updateMyPayPolicy(
+									new PayPolicyUpdateRequest(DayOfWeek.SUNDAY, PayPolicyStackingStrategy.ADD, List.of()),
+									new AuthenticatedUserPrincipal(foreman.getId(), foreman.getEmail(), foreman.getRole()));
+							row.setPaymentStatus(PaymentStatus.PAID);
+							shiftAttendanceRepository.saveAndFlush(row);
+						}));
+				try {
+					committed.get(10, TimeUnit.SECONDS);
+				}
+				catch (Exception exception) {
+					throw new AssertionError("Concurrent writer did not commit", exception);
+				}
+			});
+			mockMvc.perform(get("/api/v1/me/weekly-summary").header(HttpHeaders.AUTHORIZATION, token))
+					.andExpect(status().isOk())
+					.andExpect(jsonPath("$.weekStart").value("2026-12-27T23:00:00Z"))
+					.andExpect(jsonPath("$.workedMinutes").value(467))
+					.andExpect(jsonPath("$.amounts[0].unpaid").value(116.75));
+		}
+		mockMvc.perform(get("/api/v1/me/weekly-summary").header(HttpHeaders.AUTHORIZATION, token))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.weekStart").value("2026-12-26T23:00:00Z"))
+				.andExpect(jsonPath("$.amounts[0].earnings").value(116.75))
+				.andExpect(jsonPath("$.amounts[0].unpaid").value(0));
 	}
 
 	@Test

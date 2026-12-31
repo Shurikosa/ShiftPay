@@ -7,6 +7,7 @@ import jakarta.servlet.DispatcherType;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpHeaders;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -14,6 +15,8 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.header.writers.DelegatingRequestMatcherHeaderWriter;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 
 /**
@@ -45,7 +48,11 @@ public class SecurityConfig {
 		RequestMatcher errorEndpointDispatch = request ->
 				request.getDispatcherType() == DispatcherType.ERROR
 						&& (request.getContextPath() + "/error").equals(request.getRequestURI());
+		RequestMatcher weeklySummary = PathPatternRequestMatcher.withDefaults()
+				.matcher("/api/v1/me/weekly-summary");
 		return http
+				.headers(headers -> headers.addHeaderWriter(new DelegatingRequestMatcherHeaderWriter(
+						weeklySummary, (request, response) -> response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store"))))
 				.csrf(AbstractHttpConfigurer::disable)
 				.httpBasic(AbstractHttpConfigurer::disable)
 				.formLogin(AbstractHttpConfigurer::disable)
@@ -86,6 +93,7 @@ public class SecurityConfig {
 						.requestMatchers(HttpMethod.GET, "/api/v1/me/pay-policy").hasRole("FOREMAN")
 						.requestMatchers(HttpMethod.PUT, "/api/v1/me/pay-policy").hasRole("FOREMAN")
 						.requestMatchers(HttpMethod.GET, "/api/v1/me/pay-policy/versions").hasRole("FOREMAN")
+						.requestMatchers(weeklySummary).hasRole("WORKER")
 						.requestMatchers(HttpMethod.GET, "/api/v1/me/payable-attendances").hasRole("WORKER")
 						.requestMatchers(HttpMethod.POST, "/api/v1/me/payout-requests/preview")
 						.hasRole("WORKER")
