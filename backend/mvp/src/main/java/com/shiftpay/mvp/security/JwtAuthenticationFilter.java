@@ -2,14 +2,18 @@ package com.shiftpay.mvp.security;
 
 import com.shiftpay.mvp.entity.User;
 import com.shiftpay.mvp.repository.UserRepository;
+import jakarta.persistence.PersistenceException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataAccessException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.TransactionException;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
@@ -22,6 +26,7 @@ import java.util.List;
  * authentication. Invalid tokens are converted immediately to a 401 JSON response.</p>
  */
 @Component
+@Slf4j
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
 	private static final String AUTHORIZATION_HEADER = "Authorization";
@@ -85,11 +90,18 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 					List.of(new SimpleGrantedAuthority("ROLE_" + principal.role().name()))
 			);
 			SecurityContextHolder.getContext().setAuthentication(authentication);
-			filterChain.doFilter(request, response);
 		}
 		catch (JwtAuthenticationException exception) {
 			SecurityContextHolder.clearContext();
 			errorWriter.writeUnauthorized(request, response, "Unauthorized");
+			return;
 		}
+		catch (DataAccessException | TransactionException | PersistenceException exception) {
+			SecurityContextHolder.clearContext();
+			log.error("Failed to load the authenticated account", exception);
+			errorWriter.writeAuthenticationFailure(request, response);
+			return;
+		}
+		filterChain.doFilter(request, response);
 	}
 }

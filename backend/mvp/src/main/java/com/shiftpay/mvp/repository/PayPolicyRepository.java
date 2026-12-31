@@ -15,6 +15,16 @@ import java.util.Optional;
  */
 public interface PayPolicyRepository extends JpaRepository<PayPolicy, Long> {
 
+	/** Read the stored name before enum conversion so invalid legacy values can be reported explicitly. */
+	@Query(value = """
+			select coalesce(version.week_starts_on, '')
+			from pay_policies policy
+			join pay_policy_versions version on version.id = policy.current_version_id
+				and version.pay_policy_id = policy.id and version.company_id = policy.company_id
+			where policy.company_id = :companyId
+			""", nativeQuery = true)
+	Optional<String> findCurrentWeekStart(@Param("companyId") Long companyId);
+
 	/**
 	 * Finds the policy root for a company with its current version.
 	 *

@@ -629,7 +629,11 @@ class AttendanceControllerTests {
 				legacyAttendanceId);
 		jdbcTemplate.update("delete from pay_calculations where attendance_id = ?", legacyAttendanceId);
 		Long degradedSegmentId = jdbcTemplate.queryForObject(
-				"select id from pay_segments where pay_calculation_id in (select id from pay_calculations where attendance_id = ?)",
+				"""
+				select id from pay_segments
+				where pay_calculation_id in (select id from pay_calculations where attendance_id = ?)
+				order by segment_start, id fetch first 1 row only
+				""",
 				Long.class,
 				degradedAttendanceId
 		);

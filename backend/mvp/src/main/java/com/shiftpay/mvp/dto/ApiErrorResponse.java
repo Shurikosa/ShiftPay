@@ -16,7 +16,8 @@ public record ApiErrorResponse(
 		String message,
 		@Schema(requiredMode = Schema.RequiredMode.REQUIRED)
 		String path,
-		@Schema(description = "Stable error code for credential and email-change failures", allowableValues = {
+		@Schema(description = "Stable API error code", allowableValues = {
+				"COMPANY_REQUIRED", "PAY_POLICY_REQUIRED", "WEEKLY_SUMMARY_UNAVAILABLE",
 				"CURRENT_PASSWORD_INCORRECT", "CURRENT_PASSWORD_RATE_LIMITED", "EMAIL_UNCHANGED",
 				"EMAIL_ALREADY_IN_USE", "EMAIL_CHANGE_ALREADY_PENDING", "EMAIL_CHANGE_RATE_LIMITED",
 				"EMAIL_DELIVERY_UNAVAILABLE", "INVALID_EMAIL_VERIFICATION_CODE",

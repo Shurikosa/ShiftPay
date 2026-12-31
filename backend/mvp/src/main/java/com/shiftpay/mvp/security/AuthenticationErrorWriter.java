@@ -39,6 +39,12 @@ public class AuthenticationErrorWriter {
 		writeError(request, response, HttpStatus.UNAUTHORIZED, message, code);
 	}
 
+	/** Account lookup failed before a controller could handle the request. */
+	public void writeAuthenticationFailure(HttpServletRequest request, HttpServletResponse response)
+			throws IOException {
+		writeError(request, response, HttpStatus.INTERNAL_SERVER_ERROR, "Authentication failed", null);
+	}
+
 	/**
 	 * Writes a 403 Forbidden response when an authenticated user lacks the required role or ownership.
 	 *
